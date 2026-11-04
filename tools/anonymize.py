@@ -68,6 +68,8 @@ MAC_SEP = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){
 MAC_DOT = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}(?![0-9A-Fa-f])")
 SEP_NAME = re.compile(r"(?<![A-Za-z0-9])SEP([0-9A-Fa-f]{12})(?![0-9A-Za-z])")
 LINEID = re.compile(r"(LineID:\s*)([^,\s)]+)")
+# Anbieter-Domain im Freitext („über Beispiel.de“): Hinweis auf den VoIP-/Internetanbieter
+PROVIDER = re.compile(r"(?<![\w-])(über\s+)((?:[A-Za-z0-9-]+\.)+(?:de|com|net|org|eu|at|ch|info|tv))(?![\w-])")
 POP = re.compile(r"(?<![A-Za-z0-9])esl[0-9a-z]+(?![A-Za-z0-9])", re.I)
 XML_NAME = re.compile(r"(<Name>)([^<]+)(</Name>)")
 NUM_TAGS = "Number|Called|Caller|CallerNumber|CalledNumber"
@@ -83,7 +85,7 @@ NAME_KEYS = {"device_name", "device_friendly_name", "name", "ssid", "newname", "
              "newhostname", "newx_avm-de_friendlyname", "device"}
 NUM_KEYS = {"caller", "called", "callernumber", "callednumber", "number"}
 _PSEUDO_NAME = re.compile(r"name-\d+")
-_GENERIC = {"name", "ssid", "device", "hostname", "ip4", "ip6", "num", "mac", "pop", "lineid"}
+_GENERIC = {"name", "ssid", "device", "hostname", "ip4", "ip6", "num", "mac", "pop", "lineid", "anbieter"}
 
 
 def _keep4(ip: ipaddress.IPv4Address) -> bool:
@@ -155,6 +157,7 @@ def _scrub_str(s: str) -> str:
     s = XML_NUM.sub(lambda m: m.group(1) + pseudo("num", m.group(2)) + m.group(3), s)
     s = LINEID.sub(lambda m: m.group(1) + (m.group(2) if re.fullmatch(r"LINEID-\d+", m.group(2))
                                            else pseudo("lineid", m.group(2))), s)
+    s = PROVIDER.sub(lambda m: m.group(1) + pseudo("anbieter", m.group(2).lower()), s)
     s = POP.sub(lambda m: pseudo("pop", m.group(0).lower()), s)
     s = IPV4.sub(_sub_ipv4, s)
     s = IPV6.sub(_sub_ipv6, s)

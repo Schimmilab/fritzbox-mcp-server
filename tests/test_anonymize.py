@@ -305,7 +305,22 @@ def test_phone_sentence_end_period():
 
 
 def test_phone_pseudonumbers_stay():
-    assert anon.scrub("0999000001 über anbieter-1") == "0999000001 über anbieter-1"
+    assert anon.scrub("0999000001 über Anbieter") == "0999000001 über Anbieter"
+
+
+def test_provider_domain_after_ueber():
+    out = anon.scrub("Internettelefonie mit 0999000001 über Beispiel.de war nicht erfolgreich")
+    assert "Beispiel" not in out
+    assert out == "Internettelefonie mit 0999000001 über anbieter-1 war nicht erfolgreich"
+    anon.reset()
+    out = anon.scrub("über sipgate.de und über Beispiel.de und über www.andere.com")
+    assert out == "über anbieter-1 und über anbieter-2 und über anbieter-3"
+
+
+def test_provider_domain_must_stay():
+    for s in ["über Nacht", "über anbieter-1", "über 192.168.0.1", "über das Netz.Danach", "Das geht über Ende.Nächster Satz",
+              "über anbieter-1"]:
+        assert anon.scrub(s) == s, s
 
 
 def test_phone_must_stay():
