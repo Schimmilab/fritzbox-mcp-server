@@ -98,3 +98,20 @@ def test_fetch_too_big_deletes_partial(tmp_path, monkeypatch):
 def test_fetch_default_limit_is_20_mb():
     from fritzbox_mcp import audio
     assert audio.MAX_BYTES == 20 * 1024 * 1024
+
+
+def test_fetch_file_mode_is_600(tmp_path, monkeypatch):
+    import os
+    import stat
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=0: _Resp(b"RIFF" + b"x" * 10))
+    dest = tmp_path / "a.wav"
+    fetch("http://x/a", dest)
+    assert stat.S_IMODE(os.stat(dest).st_mode) == 0o600
+
+
+def test_new_download_dir_mode_is_700(tmp_path):
+    import os
+    import stat
+    d = tmp_path / "neu"
+    target_path(d, "a.wav")
+    assert stat.S_IMODE(os.stat(d).st_mode) == 0o700

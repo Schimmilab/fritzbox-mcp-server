@@ -1,6 +1,7 @@
 """Anrufbeantworter-Audio sicher speichern: nur in FRITZ_DOWNLOAD_DIR, Dateiname nie aus Box-Pfaden."""
 from __future__ import annotations
 
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -25,7 +26,7 @@ def safe_filename(msg: dict) -> str:
 def target_path(download_dir: Path | None, name: str) -> Path:
     if download_dir is None:
         raise AudioError("FRITZ_DOWNLOAD_DIR ist nicht gesetzt — ohne Zielordner kein Audio-Download.")
-    download_dir.mkdir(parents=True, exist_ok=True)
+    download_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     p = (download_dir / name).resolve()
     if p.parent != download_dir.resolve():
         raise AudioError("Ungültiger Dateiname.")
@@ -51,7 +52,8 @@ MAX_BYTES = 20 * 1024 * 1024
 def fetch(url: str, dest: Path, timeout: float = 20.0, max_bytes: int = MAX_BYTES) -> int:
     size = 0
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r, open(dest, "wb") as f:
+        with urllib.request.urlopen(url, timeout=timeout) as r, \
+                os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
             head = r.read(4)
             if head != b"RIFF":
                 raise AudioError("Box lieferte keine WAV-Datei (Sitzung abgelaufen?)")
