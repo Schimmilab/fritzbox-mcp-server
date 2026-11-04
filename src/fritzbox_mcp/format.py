@@ -113,3 +113,98 @@ def wlan_status(wlans: list[dict]) -> str:
             f"Kanal {w.get('NewChannel')} · Autokanal {'an' if w.get('NewX_AVM-DE_AutoChannelEnabled') else 'aus'} · "
             f"{w.get('hosts', '?')} Geräte · möglich: {w.get('NewPossibleChannels')}")
     return "\n".join(lines)
+
+
+# --- Protokoll, DSL, Hosts, Anrufe, AB, Rechte ---
+
+_LOGDATE = re.compile(r"^(\d{2})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2}):(\d{2})")
+
+
+def _logtime(line: str) -> datetime | None:
+    m = _LOGDATE.match(line)
+    if not m:
+        return None
+    d, mo, y, h, mi, s = map(int, m.groups())
+    return datetime(2000 + y, mo, d, h, mi, s)
+
+
+def log(lines: list[str], since: str | None = None, keyword: str | None = None, limit: int = 50) -> str:
+    since_dt = datetime.fromisoformat(since) if since else None
+    out = []
+    for line in lines:
+        if keyword and keyword.lower() not in line.lower():
+            continue
+        if since_dt:
+            t = _logtime(line)
+            if t is None or t < since_dt:
+                continue
+        out.append(line)
+        if len(out) >= limit:
+            break
+    return "\n".join(out) or "Keine passenden Protokollzeilen."
+
+
+def dsl(d: dict) -> str:
+    return (f"Status {d.get('NewStatus')} · Sync ↓ {d.get('NewDownstreamCurrRate')} / ↑ {d.get('NewUpstreamCurrRate')} kbit/s · "
+            f"max ↓ {d.get('NewDownstreamMaxRate')} / ↑ {d.get('NewUpstreamMaxRate')} kbit/s\n"
+            f"Marge ↓ {d.get('NewDownstreamNoiseMargin', 0) / 10:.1f} / ↑ {d.get('NewUpstreamNoiseMargin', 0) / 10:.1f} dB · "
+            f"Dämpfung ↓ {d.get('NewDownstreamAttenuation', 0) / 10:.1f} / ↑ {d.get('NewUpstreamAttenuation', 0) / 10:.1f} dB · "
+            f"CRC {d.get('NewCRCErrors', '?')} · FEC {d.get('NewFECErrors', '?')}")
+
+
+def hosts(hs: list[dict], only_active: bool = False, name: str | None = None, limit: int = 100) -> str:
+    rows = [h for h in hs if (not only_active or h.get("status"))
+            and (not name or name.lower() in (h.get("name") or "").lower())]
+    rows.sort(key=lambda h: (not h.get("status"), h.get("name") or ""))
+    out = [f"{len(rows)} Geräte"] + [
+        f"- {h.get('name')} · {h.get('ip') or '—'} · {h.get('mac')} · {'aktiv' if h.get('status') else 'inaktiv'} · "
+        f"{h.get('interface_type') or '—'}" for h in rows[:limit]]
+    return "\n".join(out)
+
+
+CALLTYPE = {"1": "eingehend", "2": "verpasst", "3": "ausgehend", "9": "eingehend aktiv",
+            "10": "blockiert", "11": "ausgehend aktiv"}
+
+
+def _calltype(c: dict) -> str:
+    if (c.get("Device") or "").lower().startswith("anrufbeantworter") or c.get("Path"):
+        return "AB"
+    return CALLTYPE.get(str(c.get("Type")), f"Typ {c.get('Type')}")
+
+
+def calls(cs: list[dict], kind: str | None = None, limit: int = 30) -> str:
+    rows = [c for c in cs if not kind or _calltype(c) == kind]
+    out = [f"{len(rows)} Anrufe" + (f" ({kind})" if kind else "")]
+    for c in rows[:limit]:
+        if str(c.get("Type")) in ("3", "11"):  # ausgehend: Gegenstelle ist "Called", "Caller" ist die eigene Nummer
+            nummer = c.get("Called") or c.get("Caller") or "unbekannt"
+        else:
+            nummer = c.get("Caller") or c.get("Called") or "unbekannt"
+        out.append(f"- {c.get('Date')} · {_calltype(c)} · {c.get('Name') or nummer} ({nummer}) · Dauer {c.get('Duration')}")
+    return "\n".join(out)
+
+
+def tam_messages(xml_text: str) -> list[dict]:
+    root = ET.fromstring(xml_text)
+    return [{child.tag: (child.text or "") for child in m} for m in root.iter("Message")]
+
+
+def tam(info: dict, xml_text: str) -> str:
+    msgs = tam_messages(xml_text)
+    head = (f"Anrufbeantworter „{info.get('NewName')}“: {'an' if info.get('NewEnable') else 'aus'} · "
+            f"Modus {info.get('NewMode')} · {len(msgs)} Nachrichten")
+    rows = [f"- #{m.get('Index')} · {m.get('Date')} · {m.get('Name') or m.get('Number') or 'unbekannt'} · "
+            f"Dauer {m.get('Duration')} · {'NEU' if m.get('New') == '1' else 'gehört'}" for m in msgs]
+    return "\n".join([head] + rows)
+
+
+def rights(model: str, os_version: str, rights_xml: str, write_enabled: bool) -> str:
+    pairs = re.findall(r"<path>(.*?)</path>\s*<access>(.*?)</access>", rights_xml)
+    out = [f"{model} · FRITZ!OS {os_version}", "Rechte des Benutzers:"] + [f"- {p}: {a}" for p, a in pairs]
+    admin = any(p == "BoxAdmin" and a == "readwrite" for p, a in pairs)
+    if admin and not write_enabled:
+        out.append("Hinweis: Der Benutzer hat volle Schreibrechte, der Server läuft aber nur lesend. "
+                   "Für reinen Lesebetrieb einen Benutzer mit weniger Rechten anlegen.")
+    if write_enabled and not admin:
+        out.append("Hinweis: FRITZ_WRITE ist an, dem Benutzer fehlt aber „FRITZ!Box Einstellungen“ (BoxAdmin readwrite).")
+    return "\n".join(out)
