@@ -155,3 +155,29 @@ def test_session_explicit_timeout_kept():
             self.session = FakeSession()
 
     assert Box(CFG, factory=lambda c: FC()).fc.session.request("GET", "u", timeout=3) == 3
+
+
+def test_session_post_timeout_is_not_retried():
+    """Sicherheitsprüfung W2: SOAP-Schreibaktionen sind POSTs. Ein ReadTimeout heißt
+    „Befehl ist raus, Antwort fehlt“ — eine Wiederholung könnte doppelt schreiben."""
+    import pytest
+    import requests
+    calls = []
+
+    class FakeSession:
+        def request(self, method, url, **kw):
+            calls.append(method)
+            raise requests.exceptions.ReadTimeout("hängt")
+
+        def close(self):
+            pass
+
+    class FC(FakeFC):
+        def __init__(self):
+            super().__init__()
+            self.session = FakeSession()
+
+    s = Box(CFG, factory=lambda c: FC()).fc.session
+    with pytest.raises(requests.exceptions.ReadTimeout):
+        s.request("POST", "http://x/upnp/control/x_tam")
+    assert calls == ["POST"]   # Muss-rot mit altem Code: ["POST", "POST"]

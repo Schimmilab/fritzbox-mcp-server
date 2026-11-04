@@ -50,6 +50,11 @@ def _harden_session(fc, timeout: float) -> None:
         try:
             return original(method, url, **kw)
         except requests.exceptions.Timeout:
+            # Nur lesende GETs wiederholen. SOAP-Aktionen (auch alle Schreibaktionen) sind
+            # POSTs: ein Timeout heißt dort „Befehl ist raus, Antwort fehlt“ — eine
+            # Wiederholung könnte doppelt schreiben (Sicherheitsprüfung 04.11., W2).
+            if str(method).upper() != "GET":
+                raise
             session.close()
             return original(method, url, **kw)
 
