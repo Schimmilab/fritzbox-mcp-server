@@ -6,7 +6,7 @@
  "04.11.26 05:48:21 Internetverbindung wurde getrennt.",
  "04.11.26 05:48:21 Internetverbindung IPv6 wurde getrennt, Präfix nicht mehr gültig.",
  "04.11.26 05:48:17 Die Internetverbindung wird kurz unterbrochen, um der Zwangstrennung durch den Anbieter zuvorzukommen.",
- "03.11.26 23:59:55 [name-50] WLAN-Übertragungsqualität durch reduzierte Kanalbandbreite erhöht (2,4 GHz). [3 Meldungen seit 02.11.26 23:40:48]",
+ "03.11.26 23:59:55 [name-35] WLAN-Übertragungsqualität durch reduzierte Kanalbandbreite erhöht (2,4 GHz). [3 Meldungen seit 02.11.26 23:40:48]",
  "03.11.26 17:10:21 Internettelefonie mit 0999000001 über anbieter-1 war nicht erfolgreich. Ursache: Decline (603)",
  "03.11.26 05:49:43 Internetverbindung wurde erfolgreich hergestellt. IP-Adresse: 203.0.113.5, DNS-Server: 203.0.113.2 und 203.0.113.3, Gateway: 203.0.113.4, Breitband-PoP: pop-1, LineID: LINEID-1",
  "03.11.26 05:49:40 IPv6-Präfix wurde erfolgreich bezogen. Neues Präfix: 2001:db8::129/56",

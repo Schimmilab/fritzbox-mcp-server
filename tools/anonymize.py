@@ -163,8 +163,20 @@ def _scrub_str(s: str) -> str:
     return PHONE.sub(_sub_phone, s)
 
 
+# Technische Schnittstellennamen der Box (z. B. „AP:2G:0“, „LAN:1“, „UPLINK:5G:0“) sind
+# keine persönlichen Angaben und werden für die Band-Erkennung gebraucht. Hostnamen
+# können keinen Doppelpunkt enthalten, die Regel trifft also keine Gerätenamen.
+_IFACE_MAC = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+_IFACE_NAME = re.compile(r"[A-Z0-9_]+(?::[A-Z0-9_]+)+")
+
+
 def _name(v: str) -> str:
-    return v if _PSEUDO_NAME.fullmatch(v) else pseudo("name", v)
+    if _PSEUDO_NAME.fullmatch(v):
+        return v
+    if _IFACE_NAME.fullmatch(v):
+        # MLD-Schnittstellen tragen eine MAC im Namen („AP_MLD_FE:23:…“) — die wird pseudonymisiert
+        return _IFACE_MAC.sub(lambda m: pseudo("mac", m.group(0)), v)
+    return pseudo("name", v)
 
 
 def scrub(obj):

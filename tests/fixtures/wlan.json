@@ -1,7 +1,7 @@
 [
  {
   "service": 1,
-  "ssid": "name-6",
+  "ssid": "name-2",
   "enabled": true,
   "hosts": 18,
   "NewChannel": 1,
@@ -11,7 +11,7 @@
  },
  {
   "service": 2,
-  "ssid": "name-6",
+  "ssid": "name-2",
   "enabled": true,
   "hosts": 18,
   "NewChannel": 100,
@@ -21,7 +21,7 @@
  },
  {
   "service": 3,
-  "ssid": "name-9",
+  "ssid": "name-3",
   "enabled": true,
   "hosts": 18,
   "NewChannel": 1,

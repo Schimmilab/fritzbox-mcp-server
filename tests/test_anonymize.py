@@ -324,3 +324,22 @@ def test_docstring_mentions_private_ips_stay():
 def test_module_has_no_network_imports():
     src = Path(anon.__file__).read_text()
     assert "fritzconnection" not in src and "urllib.request" not in src
+
+
+def test_interface_names_kept():
+    import anonymize as a
+    out = a.anonymize({"nodes": [{"device_name": "Mein-PC", "node_interfaces": [{"name": "AP:2G:0"}, {"name": "LAN:1"}]}]})
+    ifs = out["nodes"][0]["node_interfaces"]
+    assert [i["name"] for i in ifs] == ["AP:2G:0", "LAN:1"]
+    assert out["nodes"][0]["device_name"] != "Mein-PC"  # Gegenprobe: Gerätename wird weiter pseudonymisiert
+
+
+def test_hostname_without_colon_still_pseudonymised():
+    import anonymize as a
+    assert a.anonymize({"name": "NAS"})["name"] != "NAS"
+
+
+def test_interface_name_with_mac_is_scrubbed():
+    import anonymize as a
+    out = a.anonymize({"node_interfaces": [{"name": "AP_MLD_FE:23:A2:6B:F3:C0"}]})["node_interfaces"][0]["name"]
+    assert out.startswith("AP_MLD_") and "FE:23:A2:6B:F3:C0" not in out
