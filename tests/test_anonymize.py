@@ -318,7 +318,7 @@ def test_provider_domain_after_ueber():
 
 
 def test_provider_domain_must_stay():
-    for s in ["über Nacht", "über anbieter-1", "über 192.168.0.1", "über das Netz.Danach", "Das geht über Ende.Nächster Satz",
+    for s in ["über Nacht", "über 192.168.0.1", "über das Netz.Danach", "Das geht über Ende.Nächster Satz",
               "über anbieter-1"]:
         assert anon.scrub(s) == s, s
 

@@ -134,13 +134,29 @@ Als `band` gilt `"2,4"` oder `"5"`.
 
 Das Token bindet nur Parameter und Ziel. Es beweist nicht, dass jemand zugestimmt hat; ein Modell kann Plan und Ausführung direkt hintereinander aufrufen. Die eigentliche Sperre ist die Werkzeug-Berechtigung deines MCP-Clients: **Setze `*_ausfuehren`-Werkzeuge nie auf eine Allowlist und aktiviere dafür kein Auto-Approve.** Der Client muss bei jedem Ausführen nachfragen.
 
+## Reichweite: was jeder Schalter dem Modell erlaubt
+
+| Schalter | Was das Modell kann | Schlimmster Fall |
+|---|---|---|
+| ohne `FRITZ_WRITE` (Standard) | nur lesen (Mesh, WLAN, Hosts, Protokoll, DSL, Anrufliste, AB-Liste; mit `FRITZ_DOWNLOAD_DIR` AB-Aufnahmen als WAV) | Offenlegung: wer wann angerufen hat, welche Geräte im Haus sind, Inhalt von Sprachnachrichten. Keine Änderung an der Box. |
+| `FRITZ_WRITE=1` | 🟢 WoL, Gast-WLAN, AB-Nachricht gehört · 🟡 WLAN-Kanal, Funkband an, AB an/aus, Rufumleitung an/aus, Internetsperre je Gerät, neuer Telefonbucheintrag | Gerät ohne Internet, AB nimmt nicht mehr an, Anrufe umgeleitet, irreführender Telefonbucheintrag. Umkehrbar, heilt aber nicht von selbst. |
+| `+ FRITZ_WRITE_CRITICAL=1` | 🔴 Funkband aus, Neustart, Neuverbinden, AB-Nachricht löschen | WLAN weg (ggf. auch für den Server), 2–4 min Totalausfall, neue öffentliche IP, unwiederbringlich gelöschte Sprachnachricht. |
+
+Das Ausschalten eines Funkbands (`wlan_funk_aus`) ist bewusst 🔴: Es kann den Server selbst abhängen, und zurück geht es dann nur an der Box oder per LAN. Das Einschalten (`wlan_funk_an`) ist 🟡.
+
+## Bewusste Entscheidungen
+
+- **Private Adressen in den Fixtures:** `192.168.x.x` und andere private IPv4-Adressen (RFC 1918, nicht routbar) bleiben in `tests/fixtures` unverändert, damit die Netzstruktur testbar bleibt. Öffentliche Adressen, MACs, Rufnummern, Namen und Anbieterkennungen sind pseudonymisiert.
+- **Kein TLS zur Box (noch):** `fritzconnection` schaltet die Zertifikatsprüfung ab. Session-ID und WAV-Download laufen im LAN als unverschlüsseltes HTTP. Betreibe den Server nur in einem Netz, dem du traust.
+- **Box-Texte sind Daten:** Namen, SSIDs und Protokollzeilen werden vor der Ausgabe einzeilig gemacht, von Steuerzeichen und führenden Markdown-Markern befreit und gekürzt; die Server-Instruktionen nennen sie ausdrücklich Daten, keine Anweisungen. Das ist eine Schutzschicht gegen Prompt-Injection, keine Garantie.
+
 ## Datenschutz
 
 Was das Modell zu sehen bekommt, ist das, was die Werkzeuge ausgeben:
 
 - Anrufliste mit Namen und Rufnummern, Anrufbeantworter-Metadaten (Zeit, Anrufer, Dauer), Geräteliste mit Namen, IPs und MACs, Protokoll, WLAN-SSIDs.
 - Das Passwort und Session-IDs (`sid`) werden aus jeder Ausgabe und jeder Fehlermeldung geschwärzt.
-- AB-Audio wird nur lokal in `FRITZ_DOWNLOAD_DIR` gespeichert; das Modell bekommt den Dateipfad und die Größe, nicht den Inhalt. Dateinamen werden aus Datum, Nummer und Index gebildet, nie aus Pfaden der Box. Download-Links zu fremden Hosts werden abgelehnt, die Größe ist auf 20 MB begrenzt.
+- AB-Audio wird nur lokal in `FRITZ_DOWNLOAD_DIR` gespeichert; das Modell bekommt den Dateipfad und die Größe, nicht den Inhalt. Der Ordner wird mit Modus 0700 angelegt, Dateien mit 0600. Dateinamen werden aus Datum, Nummer und Index gebildet, nie aus Pfaden der Box. Download-Links zu fremden Hosts werden abgelehnt, die Größe ist auf 20 MB begrenzt.
 - Nachrichten werden dabei nicht als gehört markiert.
 
 Der Server kontaktiert nur die konfigurierte Box.
