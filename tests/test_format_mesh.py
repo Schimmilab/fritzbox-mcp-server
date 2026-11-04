@@ -30,3 +30,17 @@ def test_find_device_unknown(fx):
 def test_wlan_status(fx):
     out = f.wlan_status(fx("wlan"))
     assert "2,4 GHz" in out and "Kanal" in out and "Autokanal" in out
+
+
+def test_uplink_by_interface_name_even_without_is_upstream(fx):
+    """Rauchtest 04.11.: Der 3000 AX meldet seine Uplinks als UPLINK:5G:1 mit is_upstream=False.
+    Ohne Namensregel fehlt genau die Strecke Box → 3000 AX in der Übersicht."""
+    mesh = fx("mesh")
+    kandidaten = [n for n in mesh["nodes"] for i in n.get("node_interfaces") or []
+                  if (i.get("name") or "").startswith("UPLINK") and not i.get("is_upstream")
+                  and any(l.get("state") == "CONNECTED" for l in i.get("node_links") or [])]
+    assert kandidaten, "Fixture enthält keinen UPLINK ohne is_upstream — Test misst nichts"
+    out = f.mesh_overview(mesh)
+    for n in kandidaten:
+        abschnitt = out.split(f"## {n['device_name']} (", 1)[1].split("\n## ", 1)[0]
+        assert "Uplink" in abschnitt, n["device_name"]

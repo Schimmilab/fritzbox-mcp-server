@@ -49,6 +49,12 @@ def _other(node, link) -> str:
     return link["node_2_uid"] if link["node_1_uid"] == node["uid"] else link["node_1_uid"]
 
 
+def _is_uplink(iface: dict) -> bool:
+    """is_upstream allein reicht nicht: der FRITZ!Repeater 3000 AX meldet seine Uplinks als
+    „UPLINK:5G:1“ mit is_upstream=False (am Ist 04.11.2026)."""
+    return bool(iface.get("is_upstream")) or (iface.get("name") or "").startswith("UPLINK")
+
+
 def mesh_overview(mesh: dict) -> str:
     nodes = {n["uid"]: n for n in mesh.get("nodes", [])}
     aps = [n for n in nodes.values() if n.get("mesh_role") in ("master", "slave")]
@@ -66,7 +72,7 @@ def mesh_overview(mesh: dict) -> str:
                 lines.append(f"- Funk{gast} {_band(i)}: Kanal {i.get('current_channel')}, {width}, "
                              f"Auslastung {i.get('channel_utilization', '?')} %")
         for i, l in _links(ap):
-            if i.get("is_upstream"):
+            if _is_uplink(i):
                 up = nodes.get(_other(ap, l), {}).get("device_name", "?")
                 lines.append(f"- Uplink {_band(i)} → {up}: rx {_mbit(l.get('cur_data_rate_rx'))}, "
                              f"tx {_mbit(l.get('cur_data_rate_tx'))}")
