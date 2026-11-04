@@ -249,15 +249,11 @@ ACTIONS: dict[str, Action] = {
         read=lambda box, band, kanal: f"{band} GHz Kanal {box.lib(FritzWLAN, service=WLAN_SERVICE[band]).channel}",
         apply=lambda box, band, kanal: box.lib(FritzWLAN, service=WLAN_SERVICE[band]).set_channel(kanal),
         nachher=lambda band, kanal: f"{band} GHz Kanal {kanal}"),
-    "wlan_funk": Action(
-        "gelb", "Das Funkband wird ein-/ausgeschaltet; beim Ausschalten verlieren alle Geräte dieses Bands die Verbindung.", "ja",
-        read=lambda box, band, an: f"{band} GHz {'an' if box.lib(FritzWLAN, service=WLAN_SERVICE[band]).is_enabled else 'aus'}",
-        apply=lambda box, band, an: (box.lib(FritzWLAN, service=WLAN_SERVICE[band]).enable() if an
-                                     else box.lib(FritzWLAN, service=WLAN_SERVICE[band]).disable()),
-        nachher=lambda band, an: f"{band} GHz {'an' if an else 'aus'}",
-        folge_extra=lambda band, an: "" if an else (
-            "Läuft dieser Server über WLAN in diesem Band, trennt er sich damit selbst; "
-            "zurück dann nur an der Box oder per LAN.")),
+    "wlan_funk_an": Action(
+        "gelb", "Das Funkband wird eingeschaltet; Geräte dieses Bands können sich wieder verbinden.", "ja",
+        read=lambda box, band: f"{band} GHz {'an' if box.lib(FritzWLAN, service=WLAN_SERVICE[band]).is_enabled else 'aus'}",
+        apply=lambda box, band: box.lib(FritzWLAN, service=WLAN_SERVICE[band]).enable(),
+        nachher=lambda band: f"{band} GHz an"),
     "anrufbeantworter": Action(
         "gelb", "Der Anrufbeantworter nimmt Anrufe an bzw. nicht mehr an.", "ja",
         read=lambda box, ab, an: f"AB {ab} {'an' if _tam_flag(box, ab).get('NewEnable') else 'aus'}",
@@ -286,6 +282,13 @@ ACTIONS: dict[str, Action] = {
         nachher=lambda telefonbuch, name, nummer: f"neuer Eintrag {name}: {nummer}",
         after=_pb_after),
     # 🔴
+    "wlan_funk_aus": Action(
+        "rot", "Das Funkband wird ausgeschaltet; alle Geräte dieses Bands verlieren die Verbindung. "
+               "Läuft dieser Server über WLAN in diesem Band, trennt er sich damit selbst; "
+               "zurück dann nur an der Box oder per LAN.", "ja (aber nur an der Box oder per LAN, wenn der Server selbst betroffen ist)",
+        read=lambda box, band: f"{band} GHz {'an' if box.lib(FritzWLAN, service=WLAN_SERVICE[band]).is_enabled else 'aus'}",
+        apply=lambda box, band: box.lib(FritzWLAN, service=WLAN_SERVICE[band]).disable(),
+        nachher=lambda band: f"{band} GHz aus"),
     "neustart": Action(
         "rot", "Die FRITZ!Box startet neu: Internet, WLAN, Telefonie und Smart-Home-Geräte sind ca. 2–4 min weg, laufende Telefonate brechen ab.",
         "nein (läuft durch, sobald ausgelöst)",

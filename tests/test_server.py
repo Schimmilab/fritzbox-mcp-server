@@ -93,7 +93,15 @@ def test_write_without_critical():
 
 def test_write_with_critical():
     names = tool_names(cfg(write=True, critical=True))
-    assert {"neustart_planen", "neu_verbinden_planen", "ab_nachricht_loeschen_planen"} <= names
+    assert {"neustart_planen", "neu_verbinden_planen", "ab_nachricht_loeschen_planen",
+            "wlan_funk_aus_planen", "wlan_funk_aus_ausfuehren"} <= names
+
+
+def test_wlan_funk_aus_not_registered_without_critical():
+    names = tool_names(cfg(write=True))
+    assert "wlan_funk_an_planen" in names and "wlan_funk_an_ausfuehren" in names
+    assert not any(n.startswith("wlan_funk_aus") for n in names)
+    assert "wlan_funk_planen" not in names
 
 
 def test_instructions_mention_explicit_order():
@@ -137,7 +145,7 @@ def test_schemas_typed_and_token_required():
 def test_band_documented():
     app = server.build(cfg(write=True))
     tools = {t.name: t for t in asyncio.run(app.list_tools())}
-    for n in ("wlan_kanal_planen", "wlan_funk_planen"):
+    for n in ("wlan_kanal_planen", "wlan_funk_an_planen"):
         assert '"2,4"' in tools[n].description and '"5"' in tools[n].description
         assert '"2,4"' in tools[n].parameters["properties"]["band"]["description"]
 
@@ -146,7 +154,7 @@ def test_invalid_band_is_german_error():
     app, fc = make(cfg(write=True))
     out = text(app, "wlan_kanal_planen", band="6", kanal=36)
     assert out.startswith("Fehler:") and "2,4" in out and "KeyError" not in out
-    out = text(app, "wlan_funk_ausfuehren", token="x", band="6", an=True)
+    out = text(app, "wlan_funk_an_ausfuehren", token="x", band="6")
     assert out.startswith("Fehler:")
     assert fc.calls == []
 
@@ -251,13 +259,13 @@ def test_lib_exception_in_tool_is_translated():
 
 
 def test_readback_oserror_does_not_hide_apply():
-    c = cfg(write=True)
+    c = cfg(write=True, critical=True)
     resp = {("WLANConfiguration2", "GetInfo"): {"NewEnable": True}}
     app, fc = make(c, responses=resp, readback_raises={("WLANConfiguration2", "GetInfo"): OSError("down")})
     fc.services["WLANConfiguration2"] = object()
-    plan = text(app, "wlan_funk_planen", band="5", an=False)
+    plan = text(app, "wlan_funk_aus_planen", band="5")
     token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
-    out = text(app, "wlan_funk_ausfuehren", token=token, band="5", an=False)
+    out = text(app, "wlan_funk_aus_ausfuehren", token=token, band="5")
     assert out.startswith("Ausgeführt.") and "nicht lesbar" in out
     assert any(c_[1] == "SetEnable" for c_ in fc.calls)
 
@@ -317,7 +325,7 @@ def test_failed_execute_consumes_token():
 def test_token_of_other_action_refused_at_server_level():
     app, fc = make(cfg(write=True), responses={("X_AVM-DE_TAM1", "GetInfo"): {"NewEnable": 1}})
     token = re.search(r"Freigabe-Token: (\w+)", text(app, "anrufbeantworter_planen", ab=0, an=True)).group(1)
-    out = text(app, "wlan_funk_ausfuehren", token=token, band="5", an=True)
+    out = text(app, "wlan_funk_an_ausfuehren", token=token, band="5")
     assert out.startswith("Fehler:") and "passt nicht" in out
     assert not any(c[1] == "SetEnable" for c in fc.calls)
 
@@ -406,6 +414,6 @@ def test_wol_unknown_mac_no_token():
 
 def test_wlan_funk_plan_warns_self_disconnect():
     resp = {("WLANConfiguration2", "GetInfo"): {"NewEnable": True}}
-    app, fc = make(cfg(write=True), responses=resp)
-    out = text(app, "wlan_funk_planen", band="5", an=False)
-    assert "trennt er sich damit selbst" in out and "🟡" in out
+    app, fc = make(cfg(write=True, critical=True), responses=resp)
+    out = text(app, "wlan_funk_aus_planen", band="5")
+    assert "trennt er sich damit selbst" in out and "🔴" in out

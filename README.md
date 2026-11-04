@@ -113,7 +113,7 @@ Weitere Schutzregeln im Code:
 | Aktion | Parameter | Folge |
 |---|---|---|
 | `wlan_kanal` | `band`, `kanal` | Alle WLAN-Geräte dieses Bands trennen sich kurz und verbinden neu; Mesh-Repeater folgen dem Kanal. |
-| `wlan_funk` | `band`, `an` | Das Funkband wird ein-/ausgeschaltet; beim Ausschalten verlieren alle Geräte dieses Bands die Verbindung. Zusatzwarnung, falls der Server selbst über dieses Band läuft. |
+| `wlan_funk_an` | `band` | Das Funkband wird eingeschaltet; Geräte dieses Bands können sich wieder verbinden. |
 | `anrufbeantworter` | `ab`, `an` | Der Anrufbeantworter nimmt Anrufe an bzw. nicht mehr an. |
 | `rufumleitung` | `umleitung`, `an` | Anrufe werden umgeleitet bzw. nicht mehr umgeleitet. |
 | `internet_sperre` | `ip`, `sperren` | Das Gerät verliert bzw. erhält den Internetzugang (LAN bleibt). |
@@ -123,6 +123,7 @@ Weitere Schutzregeln im Code:
 
 | Aktion | Parameter | Folge |
 |---|---|---|
+| `wlan_funk_aus` | `band` | Das Funkband wird ausgeschaltet; alle Geräte dieses Bands verlieren die Verbindung. Läuft der Server selbst über dieses Band, trennt er sich damit selbst (zurück nur an der Box oder per LAN). |
 | `neustart` | – | Die FRITZ!Box startet neu: Internet, WLAN, Telefonie und Smart-Home-Geräte sind ca. 2–4 min weg, laufende Telefonate brechen ab. |
 | `neu_verbinden` | – | Die Internetverbindung wird getrennt und neu aufgebaut: neue öffentliche IP, laufende Verbindungen, VPNs und Telefonate brechen ab. |
 | `ab_nachricht_loeschen` | `ab`, `nachricht` | Die Anrufbeantworter-Nachricht wird gelöscht. Nicht umkehrbar. |

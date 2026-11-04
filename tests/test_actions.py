@@ -61,7 +61,7 @@ def test_all_tiers_valid():
 def test_expected_actions_present():
     assert set(ACTIONS) == {
         "wake_on_lan", "gast_wlan", "ab_nachricht_gehoert",
-        "wlan_kanal", "wlan_funk", "anrufbeantworter", "rufumleitung", "internet_sperre", "telefonbuch_eintrag",
+        "wlan_kanal", "wlan_funk_an", "wlan_funk_aus", "anrufbeantworter", "rufumleitung", "internet_sperre", "telefonbuch_eintrag",
         "neustart", "neu_verbinden", "ab_nachricht_loeschen",
     }
 
@@ -145,7 +145,8 @@ def test_read_reflects_fake_state_not_params(fx):
         ("gast_wlan", dict(an=False), FakeBox(libstate={"is_enabled": True}), "Gast-WLAN an"),
         ("ab_nachricht_gehoert", dict(ab=0, nachricht=7, gehoert=True), FakeBox(msgs=[MSG]), "ist neu"),
         ("wlan_kanal", dict(band="5", kanal=36), FakeBox(libstate={"channel": 100}), "Kanal 100"),
-        ("wlan_funk", dict(band="5", an=False), FakeBox(libstate={"is_enabled": True}), "5 GHz an"),
+        ("wlan_funk_an", dict(band="5"), FakeBox(libstate={"is_enabled": False}), "5 GHz aus"),
+        ("wlan_funk_aus", dict(band="5"), FakeBox(libstate={"is_enabled": True}), "5 GHz an"),
         ("anrufbeantworter", dict(ab=0, an=False), FakeBox({("X_AVM-DE_TAM1", "GetInfo"): {"NewEnable": 1}}), "AB 0 an"),
         ("rufumleitung", dict(umleitung=2, an=False),
          FakeBox({("X_AVM-DE_OnTel1", "GetDeflections"): {"NewDeflectionList": fx("deflections")}}), "an → 600"),
@@ -235,9 +236,10 @@ def test_local_ips_survives_errors(monkeypatch):
     assert write.local_ips("192.0.2.1") == set()
 
 
-def test_wlan_funk_off_warns_about_self_disconnect():
-    a = ACTIONS["wlan_funk"]
-    off = plan_text(a, "v", "n", "t", {"band": "5", "an": False})
-    on = plan_text(a, "v", "n", "t", {"band": "5", "an": True})
-    assert "trennt er sich damit selbst" in off and "per LAN" in off and "🟡" in off
-    assert "trennt er sich" not in on
+def test_wlan_funk_off_is_red_and_warns_about_self_disconnect():
+    a = ACTIONS["wlan_funk_aus"]
+    assert a.tier == "rot"
+    off = plan_text(a, "v", "n", "t", {"band": "5"})
+    assert "trennt er sich damit selbst" in off and "per LAN" in off and off.startswith("⛔ KRITISCHE AKTION")
+    assert ACTIONS["wlan_funk_an"].tier == "gelb"
+    assert "wlan_funk" not in ACTIONS
