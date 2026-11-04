@@ -272,3 +272,35 @@ def test_protokoll_invalid_date_is_german_error():
     app, _ = make(cfg(), responses={("DeviceInfo1", "GetDeviceLog"): {"NewDeviceLog": "x"}})
     out = text(app, "protokoll", seit="gestern")
     assert out.startswith("Fehler: seit: ungültiges Datum") and "ValueError" not in out
+
+
+def test_wlan_status_counts_per_band():
+    resp = {}
+    for i, (n, ch) in enumerate(((3, 6), (7, 36), (1, 1)), start=1):
+        svc = f"WLANConfiguration{i}"
+        resp[(svc, "GetTotalAssociations")] = {"NewTotalAssociations": n}
+        resp[(svc, "GetSSID")] = {"NewSSID": f"net{i}"}
+        resp[(svc, "GetInfo")] = {"NewEnable": True}
+        resp[(svc, "GetChannelInfo")] = {"NewChannel": ch, "NewPossibleChannels": "1-13"}
+    app, fc = make(cfg(), responses=resp)
+    fc.services.update({f"WLANConfiguration{i}": object() for i in (1, 2, 3)})
+    out = text(app, "wlan_status").splitlines()
+    assert "3 Geräte" in out[0] and "7 Geräte" in out[1] and "1 Geräte" in out[2]
+
+
+def test_failed_execute_consumes_token():
+    app, fc = make(cfg(write=True))
+    token = re.search(r"Freigabe-Token: (\w+)", text(app, "wake_on_lan_planen", mac=MAC)).group(1)
+    fc.raises = OSError("down")                       # apply schlägt fehl
+    assert text(app, "wake_on_lan_ausfuehren", token=token, mac=MAC).startswith("Fehler:")
+    fc.raises = None
+    assert "ungültig" in text(app, "wake_on_lan_ausfuehren", token=token, mac=MAC)
+    assert not any(c[1] == "X_AVM-DE_WakeOnLANByMACAddress" for c in fc.calls)
+
+
+def test_token_of_other_action_refused_at_server_level():
+    app, fc = make(cfg(write=True), responses={("X_AVM-DE_TAM1", "GetInfo"): {"NewEnable": 1}})
+    token = re.search(r"Freigabe-Token: (\w+)", text(app, "anrufbeantworter_planen", ab=0, an=True)).group(1)
+    out = text(app, "wlan_funk_ausfuehren", token=token, band="5", an=True)
+    assert out.startswith("Fehler:") and "passt nicht" in out
+    assert not any(c[1] == "SetEnable" for c in fc.calls)

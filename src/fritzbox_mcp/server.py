@@ -77,7 +77,7 @@ def build(c: Config, box: Box | None = None) -> FastMCP:
         for i in (1, 2, 3):
             if f"WLANConfiguration{i}" in services:
                 w = box.lib(FritzWLAN, service=i)
-                out.append(dict(service=i, ssid=w.ssid, enabled=w.is_enabled, hosts=w.total_host_number,
+                out.append(dict(service=i, ssid=w.ssid, enabled=w.is_enabled, hosts=w.host_number,
                                 **w.channel_info()))
         return fmt.wlan_status(out)
 

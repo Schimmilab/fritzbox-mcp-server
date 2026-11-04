@@ -57,3 +57,11 @@ def test_rights_admin_warning(fx):
     assert "BoxAdmin" in out
     if "readwrite" in fx("rights"):
         assert "Hinweis" in out
+
+
+def test_calls_suppressed_caller_not_own_number():
+    from fritzbox_mcp import format as fmt
+    c = {"Id": "3676", "Type": "2", "Called": "0999000002", "Caller": None, "CalledNumber": "0999000002",
+         "Name": None, "Date": "04.09.26 19:40", "Duration": "0:00"}
+    out = fmt.calls([c])
+    assert "unterdrückt" in out and "0999000002" not in out

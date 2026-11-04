@@ -176,10 +176,12 @@ def calls(cs: list[dict], kind: str | None = None, limit: int = 30) -> str:
     rows = [c for c in cs if not kind or _calltype(c) == kind]
     out = [f"{len(rows)} Anrufe" + (f" ({kind})" if kind else "")]
     for c in rows[:limit]:
-        if str(c.get("Type")) in ("3", "11"):  # ausgehend: Gegenstelle ist "Called", "Caller" ist die eigene Nummer
-            nummer = c.get("Called") or c.get("Caller") or "unbekannt"
+        # Gegenstelle: ausgehend "Called", sonst "Caller". Fehlt sie (unterdrückte Rufnummer),
+        # NIE auf die eigene Nummer ausweichen.
+        if str(c.get("Type")) in ("3", "11"):
+            nummer = c.get("Called") or "unbekannt"
         else:
-            nummer = c.get("Caller") or c.get("Called") or "unbekannt"
+            nummer = c.get("Caller") or "unterdrückt"
         out.append(f"- {c.get('Date')} · {_calltype(c)} · {c.get('Name') or nummer} ({nummer}) · Dauer {c.get('Duration')}")
     return "\n".join(out)
 

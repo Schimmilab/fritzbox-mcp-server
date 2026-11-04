@@ -48,3 +48,40 @@ def test_issue_drops_expired_plans():
     clock[0] += 301
     s.issue("wol", {"a": 3})
     assert len(s._plans) == 1
+
+
+def test_concurrent_redeem_exactly_one_wins():
+    import threading
+    s = PlanStore(now=lambda: 1000.0)
+    t = s.issue("wol", {"a": 1})
+    wins, barrier = [], threading.Barrier(8)
+
+    def go():
+        barrier.wait()
+        try:
+            s.redeem(t, "wol", {"a": 1})
+            wins.append(1)
+        except PlanError:
+            pass
+    ths = [threading.Thread(target=go) for _ in range(8)]
+    [x.start() for x in ths]
+    [x.join() for x in ths]
+    assert len(wins) == 1
+
+
+def test_identity_changed_refused():
+    s = PlanStore(now=lambda: 1000.0)
+    t = s.issue("del", {"n": 7}, identity="A")
+    with pytest.raises(PlanError, match="Ziel hat sich seit dem Plan geändert"):
+        s.redeem(t, "del", {"n": 7}, identity=lambda: "B")
+
+
+def test_identity_same_ok_and_checked_after_params():
+    s = PlanStore(now=lambda: 1000.0)
+    t = s.issue("del", {"n": 7}, identity="A")
+    s.redeem(t, "del", {"n": 7}, identity=lambda: "A")
+    t = s.issue("del", {"n": 7}, identity="A")
+    called = []
+    with pytest.raises(PlanError, match="passt nicht"):
+        s.redeem(t, "del", {"n": 8}, identity=lambda: called.append(1) or "A")
+    assert called == []                                     # Box wird bei falschem Token nicht befragt
