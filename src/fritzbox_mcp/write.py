@@ -14,6 +14,7 @@ from xml.sax.saxutils import escape
 from fritzconnection.lib.fritzwlan import FritzGuestWLAN, FritzWLAN
 
 from .box import BoxArgumentError, BoxError
+from .format import _txt
 
 
 class PlanError(Exception):
@@ -136,7 +137,7 @@ def _find_msg(box, ab: int, nachricht: int) -> dict | None:
 
 
 def _msg_text(m: dict) -> str:
-    return f"{m.get('Date')} · {m.get('Name') or m.get('Number') or 'unbekannt'} · Dauer {m.get('Duration')}"
+    return f"{m.get('Date')} · {_txt(m.get('Name') or m.get('Number') or 'unbekannt')} · Dauer {m.get('Duration')}"
 
 
 def _msg_identity(box, ab: int, nachricht: int) -> str:
@@ -160,13 +161,13 @@ def _gehoert_read(box, ab, nachricht, **_) -> str:
 
 def _wol_read(box, mac) -> str:
     h = _host_by_mac(box, mac)
-    return f"Gerät {h.get('NewHostName') or mac} ({h.get('NewIPAddress') or 'keine IP'}) ist {'aktiv' if h.get('NewActive') else 'inaktiv'}"
+    return f"Gerät {_txt(h.get('NewHostName') or mac)} ({h.get('NewIPAddress') or 'keine IP'}) ist {'aktiv' if h.get('NewActive') else 'inaktiv'}"
 
 
 def _sperre_read(box, ip, sperren) -> str:
     h = _host_by_ip(box, ip)
     dis = box.action("X_AVM-DE_HostFilter1", "GetWANAccessByIP", NewIPv4Address=ip).get("NewDisallow")
-    return f"{h.get('NewHostName') or '?'} ({ip}): Internet {'gesperrt' if dis else 'frei'}"
+    return f"{_txt(h.get('NewHostName') or '?')} ({ip}): Internet {'gesperrt' if dis else 'frei'}"
 
 
 def _sperre_check(box, ip, sperren) -> None:

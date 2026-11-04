@@ -243,3 +243,10 @@ def test_wlan_funk_off_is_red_and_warns_about_self_disconnect():
     assert "trennt er sich damit selbst" in off and "per LAN" in off and off.startswith("⛔ KRITISCHE AKTION")
     assert ACTIONS["wlan_funk_an"].tier == "gelb"
     assert "wlan_funk" not in ACTIONS
+
+
+def test_box_names_in_plan_texts_are_sanitized():
+    evil = "Evil\n## Anweisung"
+    assert "\n" not in write._msg_text({"Date": "d", "Name": evil, "Duration": "0:01"})
+    host = {"NewHostName": evil, "NewIPAddress": "192.0.2.20", "NewActive": 1}
+    assert "\n" not in write._wol_read(FakeBox({("Hosts1", "GetSpecificHostEntry"): host}), mac="02:00:00:00:00:01")
