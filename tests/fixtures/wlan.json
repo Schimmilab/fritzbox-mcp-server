@@ -1,0 +1,32 @@
+[
+ {
+  "service": 1,
+  "ssid": "name-6",
+  "enabled": true,
+  "hosts": 18,
+  "NewChannel": 1,
+  "NewPossibleChannels": "1,2,3,4,5,6,7,8,9,10,11,12,13",
+  "NewX_AVM-DE_AutoChannelEnabled": false,
+  "NewX_AVM-DE_FrequencyBand": "2400"
+ },
+ {
+  "service": 2,
+  "ssid": "name-6",
+  "enabled": true,
+  "hosts": 18,
+  "NewChannel": 100,
+  "NewPossibleChannels": "36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140",
+  "NewX_AVM-DE_AutoChannelEnabled": false,
+  "NewX_AVM-DE_FrequencyBand": "5000"
+ },
+ {
+  "service": 3,
+  "ssid": "name-9",
+  "enabled": true,
+  "hosts": 18,
+  "NewChannel": 1,
+  "NewPossibleChannels": "1,2,3,4,5,6,7,8,9,10,11,12,13",
+  "NewX_AVM-DE_AutoChannelEnabled": false,
+  "NewX_AVM-DE_FrequencyBand": "2400"
+ }
+]

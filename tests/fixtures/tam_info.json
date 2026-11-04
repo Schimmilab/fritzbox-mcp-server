@@ -1,0 +1,11 @@
+{
+ "NewEnable": true,
+ "NewName": "name-171",
+ "NewTAMRunning": true,
+ "NewStick": 0,
+ "NewStatus": 32768,
+ "NewCapacity": 3008,
+ "NewMode": "record_message",
+ "NewRingSeconds": 20,
+ "NewPhoneNumbers": "0999000010,0999000018,0999000002,0999000015,0999000006"
+}

@@ -1,0 +1,1343 @@
+[
+ {
+  "ip": "192.168.0.82",
+  "name": "name-68",
+  "mac": "02:77:fa:26:ba:71",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.31",
+  "name": "name-59",
+  "mac": "02:78:42:73:de:27",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.110",
+  "name": "name-126",
+  "mac": "02:4c:74:9c:e8:ce",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.93",
+  "name": "name-127",
+  "mac": "02:8b:91:e4:33:21",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.103",
+  "name": "name-70",
+  "mac": "02:73:74:cb:81:c7",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.96",
+  "name": "name-128",
+  "mac": "02:2d:50:90:73:c3",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.97",
+  "name": "name-89",
+  "mac": "02:2f:9c:29:21:8a",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.95",
+  "name": "name-112",
+  "mac": "02:21:1b:c7:75:46",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.62",
+  "name": "name-129",
+  "mac": "02:d5:02:e2:16:1f",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.53",
+  "name": "name-34",
+  "mac": "02:a0:03:79:4e:fa",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.30",
+  "name": "name-26",
+  "mac": "02:a5:cc:2f:19:c8",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.34",
+  "name": "name-120",
+  "mac": "02:a5:48:57:d2:36",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.105",
+  "name": "name-86",
+  "mac": "02:ff:94:b6:74:44",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.32",
+  "name": "name-55",
+  "mac": "02:ab:43:fd:0c:fa",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.23",
+  "name": "name-110",
+  "mac": "02:98:4a:44:d3:ac",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "172.31.179.2",
+  "name": "name-110",
+  "mac": "02:cf:e5:cc:76:17",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.66",
+  "name": "name-130",
+  "mac": "02:cf:40:b4:5f:1d",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.21",
+  "name": "name-131",
+  "mac": "02:74:ed:91:a7:cf",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 864000
+ },
+ {
+  "ip": "192.168.178.84",
+  "name": "name-132",
+  "mac": "02:65:af:e1:2c:74",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.57",
+  "name": "name-47",
+  "mac": "02:07:46:26:22:90",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.58",
+  "name": "name-133",
+  "mac": "02:3a:a7:08:02:3b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.65",
+  "name": "name-134",
+  "mac": "02:62:47:d1:6b:c2",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.91",
+  "name": "name-135",
+  "mac": "02:d6:20:9a:d4:e0",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.54",
+  "name": "name-74",
+  "mac": "02:5e:cf:69:35:fb",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.40",
+  "name": "name-28",
+  "mac": "02:ff:40:22:89:81",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.38",
+  "name": "name-28",
+  "mac": "02:e2:5f:6c:70:77",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.109",
+  "name": "name-51",
+  "mac": "02:3d:53:e8:f8:9e",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.130",
+  "name": "name-136",
+  "mac": "02:b5:eb:a0:16:ce",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.25",
+  "name": "name-137",
+  "mac": "02:86:3d:02:c2:f7",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.21",
+  "name": "name-124",
+  "mac": "02:60:a1:a2:45:e5",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 864000
+ },
+ {
+  "ip": "192.168.178.23",
+  "name": "name-138",
+  "mac": "02:ff:44:16:08:f9",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.65",
+  "name": "name-139",
+  "mac": "02:ad:00:e9:27:eb",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.41",
+  "name": "name-67",
+  "mac": "02:f5:a6:1e:ea:4c",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.42",
+  "name": "name-125",
+  "mac": "02:20:af:be:51:39",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.123",
+  "name": "name-140",
+  "mac": "02:be:df:4f:b0:f4",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.30",
+  "name": "name-141",
+  "mac": "02:c1:a0:82:91:43",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.26",
+  "name": "name-16",
+  "mac": "02:b7:8f:42:62:b5",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.24",
+  "name": "name-41",
+  "mac": "02:b6:fe:3f:33:c4",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.23",
+  "name": "name-41",
+  "mac": "02:19:b4:3f:77:ca",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.66",
+  "name": "name-142",
+  "mac": "02:b7:6d:b7:8f:90",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.47",
+  "name": "name-62",
+  "mac": "02:17:a7:f6:28:e0",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.84",
+  "name": "name-75",
+  "mac": "02:3a:27:fd:b9:28",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.40",
+  "name": "name-48",
+  "mac": "02:a7:06:ee:73:40",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.44",
+  "name": "name-85",
+  "mac": "02:68:23:93:4e:74",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.59",
+  "name": "name-119",
+  "mac": "02:35:bf:75:4f:08",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.24",
+  "name": "name-143",
+  "mac": "02:96:d8:f0:75:48",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.80",
+  "name": "name-96",
+  "mac": "02:b8:ce:f8:05:8b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "",
+  "name": "name-144",
+  "mac": "02:32:da:29:30:23",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.78",
+  "name": "name-145",
+  "mac": "02:71:fb:2d:52:80",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.79",
+  "name": "name-146",
+  "mac": "02:81:a9:e3:42:0b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "",
+  "name": "name-147",
+  "mac": "02:0c:b0:80:d5:33",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.76",
+  "name": "name-148",
+  "mac": "02:5e:11:a1:87:d1",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "",
+  "name": "name-149",
+  "mac": "02:e4:37:dc:3b:45",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.46",
+  "name": "name-150",
+  "mac": "02:d5:1c:8b:28:19",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.32",
+  "name": "name-151",
+  "mac": "02:ca:4a:ca:6a:ba",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.36",
+  "name": "name-152",
+  "mac": "02:ca:4f:69:eb:10",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.43",
+  "name": "name-153",
+  "mac": "02:43:16:26:ee:b2",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.45",
+  "name": "name-154",
+  "mac": "02:2e:af:50:b4:2a",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.49",
+  "name": "name-155",
+  "mac": "02:0d:db:09:a8:c0",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.55",
+  "name": "name-156",
+  "mac": "02:18:a2:d9:cb:7e",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.61",
+  "name": "name-157",
+  "mac": "02:5d:06:55:e0:62",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.65",
+  "name": "name-158",
+  "mac": "02:80:a7:8b:02:cf",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.72",
+  "name": "name-159",
+  "mac": "02:79:e9:d7:9c:a9",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "",
+  "name": "name-160",
+  "mac": "02:84:38:34:69:2d",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.59",
+  "name": "name-161",
+  "mac": "02:28:49:68:ef:f3",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.56",
+  "name": "name-53",
+  "mac": "02:bd:8a:12:fc:58",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.61",
+  "name": "name-90",
+  "mac": "02:1a:2c:4b:d4:dd",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.105",
+  "name": "name-72",
+  "mac": "02:33:e0:dd:b1:90",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 864000
+ },
+ {
+  "ip": "192.168.0.43",
+  "name": "name-95",
+  "mac": "02:b6:bd:17:26:75",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.124",
+  "name": "name-162",
+  "mac": "02:16:3c:ef:10:8b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.37",
+  "name": "name-163",
+  "mac": "02:65:d1:8f:a1:fd",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.38",
+  "name": "name-99",
+  "mac": "02:49:e9:7a:4a:c8",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.1.5",
+  "name": "name-57",
+  "mac": "02:4d:47:94:1f:26",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.39",
+  "name": "name-164",
+  "mac": "02:74:50:6c:e7:79",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.25",
+  "name": "name-15",
+  "mac": "02:03:f4:0c:60:c0",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.121",
+  "name": "name-165",
+  "mac": "02:c9:5b:f9:ed:8c",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.108",
+  "name": "name-105",
+  "mac": "02:d8:9c:e2:69:bf",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.117",
+  "name": "name-118",
+  "mac": "02:55:65:21:e5:43",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.101",
+  "name": "name-76",
+  "mac": "02:58:64:8f:01:a3",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.77",
+  "name": "name-93",
+  "mac": "02:31:76:9f:d8:3e",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.51",
+  "name": "name-40",
+  "mac": "02:39:9a:c3:14:ea",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.97",
+  "name": "name-69",
+  "mac": "02:3f:93:8c:d1:81",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 863757
+ },
+ {
+  "ip": "192.168.0.45",
+  "name": "name-64",
+  "mac": "02:21:ee:6f:6d:8a",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.62",
+  "name": "name-64",
+  "mac": "02:2e:c7:2e:2a:78",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.69",
+  "name": "name-64",
+  "mac": "02:94:b7:6d:48:82",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.115",
+  "name": "name-46",
+  "mac": "02:f6:69:a1:30:d3",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "",
+  "name": "name-1",
+  "mac": "02:45:0d:b9:41:6d",
+  "status": false,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.1",
+  "name": "name-1",
+  "mac": "02:72:a7:8f:17:56",
+  "status": true,
+  "interface_type": "",
+  "address_source": "Static",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.21",
+  "name": "name-19",
+  "mac": "02:a5:29:3e:ac:68",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.27",
+  "name": "name-66",
+  "mac": "02:7b:59:b5:e7:ec",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.106",
+  "name": "name-100",
+  "mac": "02:e9:06:66:e1:b4",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.248",
+  "name": "name-56",
+  "mac": "02:ec:41:9f:dc:fb",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.90",
+  "name": "name-56",
+  "mac": "02:b3:4e:a8:a6:1b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.120",
+  "name": "name-37",
+  "mac": "02:17:fa:e5:d5:94",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.1.12",
+  "name": "name-37",
+  "mac": "02:74:5a:a2:77:ae",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.72",
+  "name": "name-32",
+  "mac": "02:96:c3:3e:a5:6a",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.102",
+  "name": "name-54",
+  "mac": "02:f4:df:9a:bc:e9",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.1.6",
+  "name": "name-71",
+  "mac": "02:e5:5c:07:17:6c",
+  "status": true,
+  "interface_type": "Ethernet",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.83",
+  "name": "name-97",
+  "mac": "02:80:05:03:af:2d",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.28",
+  "name": "name-63",
+  "mac": "02:ac:8e:62:01:1b",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.106",
+  "name": "name-103",
+  "mac": "02:98:08:96:9f:78",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.22",
+  "name": "name-166",
+  "mac": "02:8f:8b:64:fa:31",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.100",
+  "name": "name-44",
+  "mac": "02:51:a4:fc:42:e4",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.98",
+  "name": "name-102",
+  "mac": "02:71:fe:e9:a2:94",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.104",
+  "name": "name-101",
+  "mac": "02:17:d9:00:a3:b9",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.64",
+  "name": "name-39",
+  "mac": "02:8c:93:4a:fc:46",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.49",
+  "name": "name-116",
+  "mac": "02:85:43:97:38:a6",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.60",
+  "name": "name-50",
+  "mac": "02:cc:77:14:37:06",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.37",
+  "name": "name-35",
+  "mac": "02:83:86:9b:33:8f",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.81",
+  "name": "name-94",
+  "mac": "02:b9:e0:cc:d6:74",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.89",
+  "name": "name-88",
+  "mac": "02:82:a6:7b:9b:bd",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.96",
+  "name": "name-77",
+  "mac": "02:24:e5:d8:a1:f3",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.67",
+  "name": "name-91",
+  "mac": "02:4e:fe:30:d0:9b",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.63",
+  "name": "name-87",
+  "mac": "02:af:71:36:c6:e5",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.75",
+  "name": "name-78",
+  "mac": "02:62:ad:d8:e9:f9",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.73",
+  "name": "name-80",
+  "mac": "02:6e:40:84:51:34",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.91",
+  "name": "name-92",
+  "mac": "02:69:0b:d5:22:f3",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.110",
+  "name": "name-106",
+  "mac": "02:4b:0a:03:b9:30",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.48",
+  "name": "name-79",
+  "mac": "02:a6:83:17:4c:4f",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.119",
+  "name": "name-121",
+  "mac": "02:c7:d7:60:76:93",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 863978
+ },
+ {
+  "ip": "192.168.0.68",
+  "name": "name-82",
+  "mac": "02:31:ff:9a:1b:3d",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.111",
+  "name": "name-107",
+  "mac": "02:79:51:26:a2:8e",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.112",
+  "name": "name-108",
+  "mac": "02:ce:3f:60:5b:69",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.113",
+  "name": "name-109",
+  "mac": "02:0f:f2:fc:b9:1c",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.94",
+  "name": "name-52",
+  "mac": "02:a2:3e:29:45:f7",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.58",
+  "name": "name-61",
+  "mac": "02:77:c1:55:9a:a6",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.92",
+  "name": "name-65",
+  "mac": "02:d8:43:b1:64:03",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.43",
+  "name": "name-167",
+  "mac": "02:2a:57:7b:44:f6",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.24",
+  "name": "name-168",
+  "mac": "02:ea:d1:47:66:0c",
+  "status": false,
+  "interface_type": "",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.33",
+  "name": "name-45",
+  "mac": "02:2f:bb:2c:61:bc",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.178.122",
+  "name": "name-18",
+  "mac": "02:38:4c:9d:53:49",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.39",
+  "name": "name-43",
+  "mac": "02:c1:2a:e9:c1:59",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.120",
+  "name": "name-122",
+  "mac": "02:f5:1d:cc:f3:5f",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.115",
+  "name": "name-114",
+  "mac": "02:24:24:e0:14:73",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.55",
+  "name": "name-83",
+  "mac": "02:21:08:16:87:85",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.36",
+  "name": "name-17",
+  "mac": "02:17:f4:58:9c:b1",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.35",
+  "name": "name-25",
+  "mac": "02:5b:3f:fa:58:a6",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.114",
+  "name": "name-113",
+  "mac": "02:f5:7d:fe:79:46",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.52",
+  "name": "name-42",
+  "mac": "02:52:4e:3d:4e:9f",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.29",
+  "name": "name-30",
+  "mac": "02:ba:52:29:ce:35",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.50",
+  "name": "name-60",
+  "mac": "02:ba:d4:bb:b3:8d",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.41",
+  "name": "name-29",
+  "mac": "02:4c:e7:b4:5a:15",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.87",
+  "name": "name-84",
+  "mac": "02:0a:41:69:23:c8",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.95",
+  "name": "name-33",
+  "mac": "02:7c:b1:e8:e2:0b",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.109",
+  "name": "name-111",
+  "mac": "02:c2:dc:67:0d:07",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.107",
+  "name": "name-104",
+  "mac": "02:bc:60:10:dc:37",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.86",
+  "name": "name-36",
+  "mac": "02:b9:2b:be:f2:c1",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.232",
+  "name": "name-27",
+  "mac": "02:0d:9f:8c:80:fb",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 0
+ },
+ {
+  "ip": "192.168.0.116",
+  "name": "name-117",
+  "mac": "02:0e:dd:aa:83:69",
+  "status": true,
+  "interface_type": "802.11",
+  "address_source": "DHCP",
+  "lease_time_remaining": 863960
+ }
+]
