@@ -8,8 +8,10 @@ license = "MIT"
 dependencies = [
     # Obergrenzen bewusst gesetzt (Lehre der Flotte 30.07.2026: ungebremste
     # Major-Updates legten bei Frischinstallation mehrere Server lahm).
-    "fastmcp>=2.12,<4",
+    "fastmcp>=3.4,<4",
     "fritzconnection>=1.15,<2",
+    "requests>=2.31,<3",
+    "pydantic>=2.7,<3",
 ]
 
 [project.optional-dependencies]
