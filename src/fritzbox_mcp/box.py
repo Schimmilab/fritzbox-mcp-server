@@ -31,6 +31,32 @@ def _default_factory(c: Config) -> FritzConnection:
     return FritzConnection(address=c.address, user=c.user, password=c.password, timeout=c.timeout)
 
 
+def _harden_session(fc, timeout: float) -> None:
+    """Jede HTTP-Anfrage über die gemeinsame Session bekommt einen Timeout.
+
+    fritzconnection setzt den Timeout nur für SOAP; Bibliotheksaufrufe wie
+    FritzHosts.get_mesh_topology() rufen session.get(url) OHNE Timeout auf. Antwortet
+    die Box auf einer wiederverwendeten Keep-alive-Verbindung nicht, hing der Aufruf
+    ewig (Rauchtest 04.11.2026). Bei einem Timeout einmal mit frischer Verbindung
+    wiederholen; der zweite Timeout geht als Fehler weiter.
+    """
+    session = getattr(fc, "session", None)
+    if session is None or getattr(session, "_fritzbox_mcp_hardened", False):
+        return
+    original = session.request
+
+    def request(method, url, **kw):
+        kw.setdefault("timeout", timeout)
+        try:
+            return original(method, url, **kw)
+        except requests.exceptions.Timeout:
+            session.close()
+            return original(method, url, **kw)
+
+    session.request = request
+    session._fritzbox_mcp_hardened = True
+
+
 class Box:
     def __init__(self, config: Config, factory: Callable[[Config], Any] = _default_factory):
         self.config = config
@@ -45,6 +71,7 @@ class Box:
         if self._fc is None:
             try:
                 self._fc = self._factory(self.config)
+                _harden_session(self._fc, self.config.timeout)
             except FritzAuthorizationError:
                 raise self._fail("Anmeldung an der FRITZ!Box fehlgeschlagen: Benutzer/Passwort prüfen.") from None
             except (FritzConnectionException, OSError, requests.exceptions.RequestException) as e:

@@ -108,3 +108,50 @@ def test_attr_translates():
             raise OSError("down")
     with pytest.raises(BoxError, match="abgebrochen"):
         Box(CFG, factory=lambda c: BadFC()).attr("modelname")
+
+
+def test_session_requests_get_default_timeout_and_retry_once():
+    """fritzconnection ruft z. B. die Mesh-Liste per session.get(url) OHNE Timeout ab.
+    Hängt die Box auf einer Keep-alive-Verbindung, wartete das ewig (Rauchtest 04.11.)."""
+    import requests
+    seen = []
+
+    class FakeSession:
+        def __init__(self):
+            self.closed = 0
+
+        def request(self, method, url, **kw):
+            seen.append(kw.get("timeout"))
+            if len(seen) == 1:
+                raise requests.exceptions.ReadTimeout("hängt")
+            return "ok"
+
+        def close(self):
+            self.closed += 1
+
+    class FC(FakeFC):
+        def __init__(self):
+            super().__init__()
+            self.session = FakeSession()
+
+    box = Box(CFG, factory=lambda c: FC())
+    s = box.fc.session
+    assert s.request("GET", "http://x/mesh") == "ok"
+    assert seen == [CFG.timeout, CFG.timeout]   # Muss-rot ohne Patch: [None]
+    assert s.closed == 1                         # vor der Wiederholung frische Verbindung
+
+
+def test_session_explicit_timeout_kept():
+    class FakeSession:
+        def request(self, method, url, **kw):
+            return kw.get("timeout")
+
+        def close(self):
+            pass
+
+    class FC(FakeFC):
+        def __init__(self):
+            super().__init__()
+            self.session = FakeSession()
+
+    assert Box(CFG, factory=lambda c: FC()).fc.session.request("GET", "u", timeout=3) == 3
