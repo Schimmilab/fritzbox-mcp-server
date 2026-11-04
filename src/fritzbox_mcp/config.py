@@ -34,13 +34,19 @@ def _flag(value: str | None) -> bool:
 def _keychain(service: str, account: str) -> str | None:
     if sys.platform != "darwin":
         return None
-    r = subprocess.run(
-        ["security", "find-generic-password", "-s", service, "-a", account, "-w"],
-        capture_output=True, text=True,
-    )
+    try:
+        r = subprocess.run(
+            ["security", "find-generic-password", "-s", service, "-a", account, "-w"],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None  # hängender Keychain-Dialog oder kein `security`: wie "nicht gefunden"
     if r.returncode != 0:
         return None
-    return r.stdout.strip() or None
+    out = r.stdout
+    if out.endswith("\n"):
+        out = out[:-1]  # nur das eine Zeilenende von `security`; Leerzeichen gehören zum Passwort
+    return out or None
 
 
 def load(environ: Mapping[str, str] | None = None) -> Config:
@@ -58,7 +64,7 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     dl = e.get("FRITZ_DOWNLOAD_DIR")
     write = _flag(e.get("FRITZ_WRITE"))
     return Config(
-        address=(e.get("FRITZ_ADDRESS") or "fritz.box").strip(),
+        address=(e.get("FRITZ_ADDRESS") or "").strip() or "fritz.box",
         user=user,
         password=password,
         download_dir=Path(dl).expanduser() if dl else None,
