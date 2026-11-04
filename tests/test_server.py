@@ -15,6 +15,8 @@ from fritzbox_mcp.write import ACTIONS
 READ = {"zugang_pruefen", "mesh_uebersicht", "geraet", "wlan_status", "protokoll", "dsl_status", "hosts",
         "anrufliste", "anrufbeantworter", "anrufbeantworter_audio"}
 MAC = "02:00:00:00:00:01"
+HOST = {"NewHostName": "nas", "NewIPAddress": "192.0.2.20", "NewActive": 1, "NewMACAddress": MAC}
+WOL_RESP = {("Hosts1", "GetSpecificHostEntry"): HOST}
 
 
 def cfg(write=False, critical=False, password="p"):
@@ -125,12 +127,8 @@ def test_schemas_typed_and_token_required():
             sch = tools[name + suffix].parameters
             for p in params:
                 assert p in sch["properties"], (name, p)
-                if p == "uid":
-                    assert {"integer", "null"} == {x["type"] for x in sch["properties"]["uid"]["anyOf"]}
-                    assert "uid" not in sch.get("required", [])
-                else:
-                    assert sch["properties"][p].get("type") == expected[p], (name, p, sch["properties"][p])
-                    assert p in sch["required"]
+                assert sch["properties"][p].get("type") == expected[p], (name, p, sch["properties"][p])
+                assert p in sch["required"]
         sch = tools[name + "_ausfuehren"].parameters
         assert sch["properties"]["token"]["type"] == "string" and "token" in sch["required"]
         assert "token" not in tools[name + "_planen"].parameters["properties"]
@@ -154,33 +152,47 @@ def test_invalid_band_is_german_error():
 
 
 def test_roundtrip_wake_on_lan():
-    app, fc = make(cfg(write=True))
+    app, fc = make(cfg(write=True), responses=WOL_RESP)
     plan = text(app, "wake_on_lan_planen", mac=MAC)
     assert "Freigabe-Token" in plan and "🟢" in plan
     token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
-    assert fc.calls == []                                                   # planen schreibt nichts
+    assert "nas" in plan and "192.0.2.20" in plan                           # Plan nennt das Ziel
+    assert not any(c[1].startswith("X_AVM-DE_WakeOnLAN") for c in fc.calls)  # planen schreibt nichts
     assert text(app, "wake_on_lan_ausfuehren", token=token, mac=MAC).startswith("Ausgeführt")
     assert [c for c in fc.calls if c[1] == "X_AVM-DE_WakeOnLANByMACAddress"] == [
         ("Hosts1", "X_AVM-DE_WakeOnLANByMACAddress", {"NewMACAddress": MAC})]
     again = text(app, "wake_on_lan_ausfuehren", token=token, mac=MAC)       # Muss-rot: Wiederverwendung
     assert again.startswith("Fehler:")
-    assert len(fc.calls) == 1
+    assert len([c for c in fc.calls if c[1].startswith("X_AVM-DE_WakeOnLAN")]) == 1
 
 
 def test_token_bound_to_params():
-    app, fc = make(cfg(write=True))
+    app, fc = make(cfg(write=True), responses=WOL_RESP)
     token = re.search(r"Freigabe-Token: (\w+)", text(app, "wake_on_lan_planen", mac=MAC)).group(1)
+    n = len(fc.calls)
     out = text(app, "wake_on_lan_ausfuehren", token=token, mac="02:00:00:00:00:99")
     assert out.startswith("Fehler:")                                        # Muss-rot
-    assert fc.calls == []
+    assert len(fc.calls) == n
 
 
-def test_optional_uid_omitted_works():
-    app, fc = make(cfg(write=True))
+def test_telefonbuch_creates_new_entry_and_reports_uid():
+    resp = {("X_AVM-DE_OnTel1", "SetPhonebookEntryUID"): {"NewPhonebookEntryUniqueID": 42}}
+    app, fc = make(cfg(write=True), responses=resp)
     args = dict(telefonbuch=0, name="Oma", nummer="0711123")
-    token = re.search(r"Freigabe-Token: (\w+)", text(app, "telefonbuch_eintrag_planen", **args)).group(1)
-    assert text(app, "telefonbuch_eintrag_ausfuehren", token=token, **args).startswith("Ausgeführt")
-    assert fc.calls[0][1] == "SetPhonebookEntryUID"
+    plan = text(app, "telefonbuch_eintrag_planen", **args)
+    assert "neuer Eintrag" in plan
+    token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
+    out = text(app, "telefonbuch_eintrag_ausfuehren", token=token, **args)
+    assert out.startswith("Ausgeführt") and "angelegt mit UID 42" in out
+    assert fc.calls[-1][1] == "SetPhonebookEntryUID" and "uniqueid" not in fc.calls[-1][2]["NewPhonebookEntryData"]
+
+
+def test_telefonbuch_has_no_uid_parameter():
+    app = server.build(cfg(write=True))
+    tools = {t.name: t for t in asyncio.run(app.list_tools())}
+    for suffix in ("_planen", "_ausfuehren"):
+        assert "uid" not in tools["telefonbuch_eintrag" + suffix].parameters["properties"]
+    assert "uid" not in server.PARAM_TYPES
 
 
 def test_zugang_pruefen_reads_rights():
@@ -204,20 +216,24 @@ def test_password_redacted_in_tool_result():
     assert "geheim123" not in wrapped()
 
 
-def test_readback_failure_does_not_hide_apply():
+def test_neustart_readback_failure_does_not_hide_apply():
+    """Nach dem Reboot ist die Box weg: der Read-back ist ECHT (DeviceInfo1/GetInfo) und scheitert ehrlich."""
     c = cfg(write=True, critical=True)
-    fc = FakeFC()
-    box = Box(c, factory=lambda _: fc)
-    app = server.build(c, box)
-    token = re.search(r"Freigabe-Token: (\w+)", text(app, "neustart_planen")).group(1)
+    fc = FakeFC(responses={("DeviceInfo1", "GetInfo"): {"NewUpTime": 86400}})
+    app = server.build(c, Box(c, factory=lambda _: fc))
+    plan = text(app, "neustart_planen")
+    assert "läuft seit 1440 min" in plan
+    token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
+    orig = fc.call_action
 
-    type(fc).modelname = property(lambda self: (_ for _ in ()).throw(BoxError("Verbindung zur FRITZ!Box abgebrochen (OSError).")) if ("reboot",) in self.calls else "FRITZ!Box 7690")
-    try:
-        out = text(app, "neustart_ausfuehren", token=token)
-    finally:
-        type(fc).modelname = "FRITZ!Box 7690"
+    def call_action(service, action, **kw):
+        if any(x[1] == "Reboot" for x in fc.calls) and (service, action) == ("DeviceInfo1", "GetInfo"):
+            raise OSError("Box startet neu")
+        return orig(service, action, **kw)
+    fc.call_action = call_action
+    out = text(app, "neustart_ausfuehren", token=token)
     assert out.startswith("Ausgeführt. Ist-Zustand nicht lesbar:")
-    assert ("reboot",) in fc.calls
+    assert ("DeviceConfig1", "Reboot", {}) in fc.calls
 
 
 def test_unexpected_exception_is_redacted():
@@ -289,7 +305,7 @@ def test_wlan_status_counts_per_band():
 
 
 def test_failed_execute_consumes_token():
-    app, fc = make(cfg(write=True))
+    app, fc = make(cfg(write=True), responses=WOL_RESP)
     token = re.search(r"Freigabe-Token: (\w+)", text(app, "wake_on_lan_planen", mac=MAC)).group(1)
     fc.raises = OSError("down")                       # apply schlägt fehl
     assert text(app, "wake_on_lan_ausfuehren", token=token, mac=MAC).startswith("Fehler:")
@@ -304,3 +320,92 @@ def test_token_of_other_action_refused_at_server_level():
     out = text(app, "wlan_funk_ausfuehren", token=token, band="5", an=True)
     assert out.startswith("Fehler:") and "passt nicht" in out
     assert not any(c[1] == "SetEnable" for c in fc.calls)
+
+
+# --- Ziel-Bindung auf Serverebene ---
+
+MSG7 = {"Index": "7", "Date": "03.11.26 14:03", "Number": "0999000001", "Name": "Anrufer A", "Duration": "0:42", "New": "1"}
+
+
+def _tam_xml(*msgs):
+    body = "".join("<Message>" + "".join(f"<{k}>{v}</{k}>" for k, v in m.items()) + "</Message>" for m in msgs)
+    return f"<Root>{body}</Root>"
+
+
+def _tam_app(monkeypatch, state):
+    import io
+    import urllib.request
+    resp = {("X_AVM-DE_TAM1", "GetMessageList"): {"NewURL": "http://fritz.box:49200/tam.xml?sid=abcdef0123"},
+            ("X_AVM-DE_TAM1", "GetInfo"): {"NewName": "AB", "NewEnable": 1, "NewMode": 0}}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(_tam_xml(*state["msgs"]).encode()))
+    return make(cfg(write=True, critical=True), responses=resp)
+
+
+def test_delete_refused_when_message_changed_since_plan(monkeypatch):
+    state = {"msgs": [MSG7]}
+    app, fc = _tam_app(monkeypatch, state)
+    plan = text(app, "ab_nachricht_loeschen_planen", ab=0, nachricht=7)
+    assert "Anrufer A" in plan and "03.11.26 14:03" in plan and "0:42" in plan       # Plan nennt das Ziel
+    token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
+    state["msgs"] = [dict(MSG7, Number="0999000099", Name="Ganz Anderer", Date="04.11.26 08:00")]
+    out = text(app, "ab_nachricht_loeschen_ausfuehren", token=token, ab=0, nachricht=7)
+    assert out.startswith("Fehler:") and "Ziel hat sich seit dem Plan geändert" in out
+    assert not any(c[1] == "DeleteMessage" for c in fc.calls)
+
+
+def test_delete_unchanged_message_runs_and_reads_back_gone(monkeypatch):
+    state = {"msgs": [MSG7]}
+    app, fc = _tam_app(monkeypatch, state)
+    token = re.search(r"Freigabe-Token: (\w+)", text(app, "ab_nachricht_loeschen_planen", ab=0, nachricht=7)).group(1)
+    orig = fc.call_action
+
+    def call_action(service, action, **kw):
+        r = orig(service, action, **kw)
+        if action == "DeleteMessage":
+            state["msgs"] = []                      # die Box hat wirklich gelöscht
+        return r
+    fc.call_action = call_action
+    out = text(app, "ab_nachricht_loeschen_ausfuehren", token=token, ab=0, nachricht=7)
+    assert out.startswith("Ausgeführt") and "Nachricht #7 nicht vorhanden" in out
+
+
+def test_delete_nonexistent_message_no_token(monkeypatch):
+    app, fc = _tam_app(monkeypatch, {"msgs": [MSG7]})
+    out = text(app, "ab_nachricht_loeschen_planen", ab=0, nachricht=9)
+    assert out == "Fehler: Nachricht #9 gibt es auf AB 0 nicht." and "Token" not in out
+
+
+def test_sperre_refused_when_mac_behind_ip_changed():
+    host = {"NewHostName": "nas", "NewIPAddress": "192.0.2.20", "NewActive": 1, "NewMACAddress": MAC}
+    resp = {("Hosts1", "X_AVM-DE_GetSpecificHostEntryByIP"): lambda kw: dict(host),
+            ("X_AVM-DE_HostFilter1", "GetWANAccessByIP"): {"NewDisallow": 0}}
+    app, fc = make(cfg(write=True), responses=resp)
+    plan = text(app, "internet_sperre_planen", ip="192.0.2.20", sperren=True)
+    assert "nas" in plan
+    token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
+    host["NewMACAddress"] = "02:00:00:00:00:77"        # DHCP hat die IP neu vergeben
+    out = text(app, "internet_sperre_ausfuehren", token=token, ip="192.0.2.20", sperren=True)
+    assert "Ziel hat sich seit dem Plan geändert" in out
+    assert not any(c[1] == "DisallowWANAccessByIP" for c in fc.calls)
+
+
+def test_sperre_own_ip_no_token(monkeypatch):
+    from fritzbox_mcp import write
+    monkeypatch.setattr(write, "local_ips", lambda address: {"192.0.2.77"})
+    host = {"NewHostName": "mac", "NewIPAddress": "192.0.2.77", "NewMACAddress": MAC}
+    app, fc = make(cfg(write=True), responses={("Hosts1", "X_AVM-DE_GetSpecificHostEntryByIP"): host})
+    out = text(app, "internet_sperre_planen", ip="192.0.2.77", sperren=True)
+    assert out.startswith("Fehler:") and "IP dieses Rechners" in out and "Token" not in out
+
+
+def test_wol_unknown_mac_no_token():
+    app, _ = make(cfg(write=True))
+    out = text(app, "wake_on_lan_planen", mac=MAC)
+    assert out.startswith("Fehler:") and "unbekannt in der Box" in out and "Token" not in out
+
+
+def test_wlan_funk_plan_warns_self_disconnect():
+    resp = {("WLANConfiguration2", "GetInfo"): {"NewEnable": True}}
+    app, fc = make(cfg(write=True), responses=resp)
+    out = text(app, "wlan_funk_planen", band="5", an=False)
+    assert "trennt er sich damit selbst" in out and "🟡" in out

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import socket
 import threading
 import time
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ from typing import Callable
 from xml.sax.saxutils import escape
 
 from fritzconnection.lib.fritzwlan import FritzGuestWLAN, FritzWLAN
+
+from .box import BoxArgumentError, BoxError
 
 
 class PlanError(Exception):
@@ -67,19 +70,134 @@ class Action:
     tier: str
     folge: str
     umkehrbar: str
-    read: Callable
-    apply: Callable
+    read: Callable     # (box, **p) -> echter Ist-Zustand aus der Box
+    apply: Callable    # (box, **p) -> Antwort der Box
     nachher: Callable  # (**p) -> Text des Soll-Zustands für den Plan
+    identity: Callable | None = None      # (box, **p) -> str; PlanError, wenn das Ziel nicht existiert
+    check: Callable | None = None         # (box, **p) -> None; PlanError bei verbotenem Ziel
+    after: Callable | None = None         # (box, apply_result, **p) -> Ist-Zustand statt read
+    folge_extra: Callable | None = None   # (**p) -> Zusatzwarnung abhängig von den Parametern
 
 
-def plan_text(a: Action, vorher: str, nachher: str, token: str) -> str:
+def plan_text(a: Action, vorher: str, nachher: str, token: str, p: dict | None = None) -> str:
+    folge = a.folge
+    extra = a.folge_extra(**p) if (a.folge_extra and p is not None) else ""
+    if extra:
+        folge = f"{folge} {extra}"
     head = ""
     if a.tier == "rot":
-        head = (f"⛔ KRITISCHE AKTION — {a.folge}\n"
+        head = (f"⛔ KRITISCHE AKTION — {folge}\n"
                 f"Umkehrbar: {a.umkehrbar}. Nur ausführen, wenn der Mensch das ausdrücklich will.\n\n")
-    return (f"{head}Stufe: {TIER_ICON[a.tier]}\nFolge: {a.folge}\n"
+    return (f"{head}Stufe: {TIER_ICON[a.tier]}\nFolge: {folge}\n"
             f"Vorher: {vorher}\nNachher: {nachher}\n"
             f"Freigabe-Token: {token} (5 min gültig, einmalig). Ausführen nur nach Zustimmung des Menschen.")
+
+
+def local_ips(address: str) -> set[str]:
+    """IPv4-Adressen dieses Rechners (Hostname + Quell-IP Richtung Box). Fehler werden verschluckt."""
+    ips: set[str] = set()
+    try:
+        ips.update(r[4][0] for r in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+    except OSError:
+        pass
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((address, 49000))   # UDP: sendet nichts, wählt nur die Route
+            ips.add(s.getsockname()[0])
+    except OSError:
+        pass
+    return ips
+
+
+# --- Zielauflösung (alles echte Box-Abfragen) ---
+
+def _host_by_mac(box, mac: str) -> dict:
+    try:
+        r = box.action("Hosts1", "GetSpecificHostEntry", NewMACAddress=mac)
+    except BoxArgumentError:
+        r = None
+    if not r:
+        raise PlanError(f"MAC {mac} unbekannt in der Box.")
+    return r
+
+
+def _host_by_ip(box, ip: str) -> dict:
+    try:
+        r = box.action("Hosts1", "X_AVM-DE_GetSpecificHostEntryByIP", NewIPAddress=ip)
+    except BoxArgumentError:
+        r = None
+    if not r:
+        raise PlanError(f"IP {ip} unbekannt in der Box.")
+    return r
+
+
+def _find_msg(box, ab: int, nachricht: int) -> dict | None:
+    return next((m for m in box.tam_messages(ab) if m.get("Index") == str(nachricht)), None)
+
+
+def _msg_text(m: dict) -> str:
+    return f"{m.get('Date')} · {m.get('Name') or m.get('Number') or 'unbekannt'} · Dauer {m.get('Duration')}"
+
+
+def _msg_identity(box, ab: int, nachricht: int) -> str:
+    m = _find_msg(box, ab, nachricht)
+    if m is None:
+        raise PlanError(f"Nachricht #{nachricht} gibt es auf AB {ab} nicht.")
+    return f"{m.get('Date')}|{m.get('Number')}|{m.get('Duration')}"
+
+
+def _msg_read(box, ab, nachricht, **_) -> str:
+    m = _find_msg(box, ab, nachricht)
+    return f"Nachricht #{nachricht} nicht vorhanden" if m is None else f"Nachricht #{nachricht} vorhanden ({_msg_text(m)})"
+
+
+def _gehoert_read(box, ab, nachricht, **_) -> str:
+    m = _find_msg(box, ab, nachricht)
+    if m is None:
+        return f"Nachricht #{nachricht} nicht vorhanden"
+    return f"Nachricht #{nachricht} ({_msg_text(m)}) ist {'neu' if m.get('New') == '1' else 'gehört'}"
+
+
+def _wol_read(box, mac) -> str:
+    h = _host_by_mac(box, mac)
+    return f"Gerät {h.get('NewHostName') or mac} ({h.get('NewIPAddress') or 'keine IP'}) ist {'aktiv' if h.get('NewActive') else 'inaktiv'}"
+
+
+def _sperre_read(box, ip, sperren) -> str:
+    h = _host_by_ip(box, ip)
+    dis = box.action("X_AVM-DE_HostFilter1", "GetWANAccessByIP", NewIPv4Address=ip).get("NewDisallow")
+    return f"{h.get('NewHostName') or '?'} ({ip}): Internet {'gesperrt' if dis else 'frei'}"
+
+
+def _sperre_check(box, ip, sperren) -> None:
+    if sperren and ip in local_ips(box.config.address):
+        raise PlanError("Das ist die IP dieses Rechners — Sperre würde den Server selbst vom Internet trennen.")
+
+
+def _sperre_identity(box, ip, sperren) -> str:
+    return _host_by_ip(box, ip).get("NewMACAddress") or ""
+
+
+def _neustart_read(box) -> str:
+    up = box.action("DeviceInfo1", "GetInfo").get("NewUpTime")
+    return f"Box läuft seit {int(up) // 60} min" if up is not None else "Laufzeit nicht gemeldet"
+
+
+def _verbinden_read(box) -> str:
+    try:
+        r = box.action("WANIPConn1", "GetStatusInfo")
+    except BoxError as e:
+        try:
+            r = box.action("WANPPPConnection1", "GetStatusInfo")   # DSL-Boxen ohne WANIPConn
+        except BoxError:
+            raise e from None
+    up = r.get("NewUptime")
+    return f"Internet {r.get('NewConnectionStatus')}" + (f", seit {int(up)} s" if up is not None else "")
+
+
+def _pb_after(box, res, telefonbuch, name, nummer) -> str:
+    uid = (res or {}).get("NewPhonebookEntryUniqueID")
+    return "angelegt (die Box meldet keine UID)" if uid in (None, "") else f"angelegt mit UID {uid}"
 
 
 def _tam_flag(box, index: int):
@@ -99,10 +217,9 @@ def _deflection_state(box, did: int) -> str:
     return f"Umleitung {did} nicht gefunden"
 
 
-def _phonebook_xml(uid: int | None, name: str, nummer: str) -> str:
-    uid_tag = f"<uniqueid>{int(uid)}</uniqueid>" if uid else ""
+def _phonebook_xml(name: str, nummer: str) -> str:
     return (f"<?xml version=\"1.0\" encoding=\"utf-8\"?><contact><category>0</category>"
-            f"<person><realName>{escape(name)}</realName></person>{uid_tag}"
+            f"<person><realName>{escape(name)}</realName></person>"
             f"<telephony><number type=\"home\" prio=\"1\" id=\"0\">{escape(nummer)}</number></telephony></contact>")
 
 
@@ -110,9 +227,10 @@ ACTIONS: dict[str, Action] = {
     # 🟢
     "wake_on_lan": Action(
         "gruen", "Das Gerät wird per Netzwerk eingeschaltet.", "ja (Gerät wieder ausschalten)",
-        read=lambda box, mac: f"Gerät {mac}",
+        read=_wol_read,
         apply=lambda box, mac: box.action("Hosts1", "X_AVM-DE_WakeOnLANByMACAddress", NewMACAddress=mac),
-        nachher=lambda mac: f"Weckpaket an {mac} gesendet"),
+        nachher=lambda mac: f"Weckpaket an {mac} gesendet",
+        identity=lambda box, mac: (_host_by_mac(box, mac), mac)[1]),
     "gast_wlan": Action(
         "gruen", "Gäste-WLAN wird ein- bzw. ausgeschaltet; verbundene Gäste fliegen beim Ausschalten raus.", "ja",
         read=lambda box, an: f"Gast-WLAN {'an' if box.lib(FritzGuestWLAN).is_enabled else 'aus'}",
@@ -120,10 +238,11 @@ ACTIONS: dict[str, Action] = {
         nachher=lambda an: f"Gast-WLAN {'an' if an else 'aus'}"),
     "ab_nachricht_gehoert": Action(
         "gruen", "Die Nachricht wird als gehört/ungehört markiert (Anzeige am Telefon ändert sich).", "ja",
-        read=lambda box, ab, nachricht, gehoert: f"Nachricht #{nachricht} auf AB {ab}",
+        read=_gehoert_read,
         apply=lambda box, ab, nachricht, gehoert: box.action("X_AVM-DE_TAM1", "MarkMessage", NewIndex=ab,
                                                              NewMessageIndex=nachricht, NewMarkedAsRead=int(gehoert)),
-        nachher=lambda ab, nachricht, gehoert: f"Nachricht #{nachricht} {'gehört' if gehoert else 'ungehört'}"),
+        nachher=lambda ab, nachricht, gehoert: f"Nachricht #{nachricht} {'gehört' if gehoert else 'ungehört'}",
+        identity=lambda box, ab, nachricht, gehoert: _msg_identity(box, ab, nachricht)),
     # 🟡
     "wlan_kanal": Action(
         "gelb", "Alle WLAN-Geräte dieses Bands trennen sich kurz und verbinden neu; Mesh-Repeater folgen dem Kanal.", "ja (alten Kanal wieder setzen)",
@@ -135,7 +254,10 @@ ACTIONS: dict[str, Action] = {
         read=lambda box, band, an: f"{band} GHz {'an' if box.lib(FritzWLAN, service=WLAN_SERVICE[band]).is_enabled else 'aus'}",
         apply=lambda box, band, an: (box.lib(FritzWLAN, service=WLAN_SERVICE[band]).enable() if an
                                      else box.lib(FritzWLAN, service=WLAN_SERVICE[band]).disable()),
-        nachher=lambda band, an: f"{band} GHz {'an' if an else 'aus'}"),
+        nachher=lambda band, an: f"{band} GHz {'an' if an else 'aus'}",
+        folge_extra=lambda band, an: "" if an else (
+            "Läuft dieser Server über WLAN in diesem Band, trennt er sich damit selbst; "
+            "zurück dann nur an der Box oder per LAN.")),
     "anrufbeantworter": Action(
         "gelb", "Der Anrufbeantworter nimmt Anrufe an bzw. nicht mehr an.", "ja",
         read=lambda box, ab, an: f"AB {ab} {'an' if _tam_flag(box, ab).get('NewEnable') else 'aus'}",
@@ -149,36 +271,37 @@ ACTIONS: dict[str, Action] = {
         nachher=lambda umleitung, an: f"Umleitung {umleitung}: {'an' if an else 'aus'}"),
     "internet_sperre": Action(
         "gelb", "Das Gerät verliert bzw. erhält den Internetzugang (LAN bleibt).", "ja",
-        read=lambda box, ip, sperren: f"{ip} Internet {'gesperrt' if box.action('X_AVM-DE_HostFilter1', 'GetWANAccessByIP', NewIPv4Address=ip).get('NewDisallow') else 'frei'}",
+        read=_sperre_read,
         apply=lambda box, ip, sperren: box.action("X_AVM-DE_HostFilter1", "DisallowWANAccessByIP",
                                                   NewIPv4Address=ip, NewDisallow=int(sperren)),
-        nachher=lambda ip, sperren: f"{ip} Internet {'gesperrt' if sperren else 'frei'}"),
+        nachher=lambda ip, sperren: f"{ip} Internet {'gesperrt' if sperren else 'frei'}",
+        identity=_sperre_identity, check=_sperre_check),
     "telefonbuch_eintrag": Action(
-        "gelb", "Ein Telefonbuch-Eintrag wird angelegt oder überschrieben (Name/Nummer am Telefon).", "teilweise (alter Eintrag steht im Plan)",
-        read=lambda box, telefonbuch, uid, name, nummer: (
-            "neuer Eintrag" if not uid else
-            box.action("X_AVM-DE_OnTel1", "GetPhonebookEntryUID", NewPhonebookID=telefonbuch,
-                       NewPhonebookEntryUniqueID=uid).get("NewPhonebookEntryData", "")[:300]),
-        apply=lambda box, telefonbuch, uid, name, nummer: box.action(
+        "gelb", "Ein NEUER Telefonbuch-Eintrag wird angelegt (Name/Nummer am Telefon). Bestehende Einträge werden nie überschrieben.",
+        "nein (Eintrag danach am Telefon/in der Box löschen)",
+        read=lambda box, telefonbuch, name, nummer: "neuer Eintrag",
+        apply=lambda box, telefonbuch, name, nummer: box.action(
             "X_AVM-DE_OnTel1", "SetPhonebookEntryUID", NewPhonebookID=telefonbuch,
-            NewPhonebookEntryData=_phonebook_xml(uid, name, nummer)),
-        nachher=lambda telefonbuch, uid, name, nummer: f"{name}: {nummer}"),
+            NewPhonebookEntryData=_phonebook_xml(name, nummer)),
+        nachher=lambda telefonbuch, name, nummer: f"neuer Eintrag {name}: {nummer}",
+        after=_pb_after),
     # 🔴
     "neustart": Action(
         "rot", "Die FRITZ!Box startet neu: Internet, WLAN, Telefonie und Smart-Home-Geräte sind ca. 2–4 min weg, laufende Telefonate brechen ab.",
         "nein (läuft durch, sobald ausgelöst)",
-        read=lambda box: f"{box.fc.modelname} läuft",
-        apply=lambda box: box.fc.reboot(),
+        read=_neustart_read,
+        apply=lambda box: box.action("DeviceConfig1", "Reboot"),
         nachher=lambda: "Box startet neu"),
     "neu_verbinden": Action(
         "rot", "Die Internetverbindung wird getrennt und neu aufgebaut: neue öffentliche IP, laufende Verbindungen, VPNs und Telefonate brechen ab.",
         "nein (neue IP bleibt)",
-        read=lambda box: "Internet verbunden",
-        apply=lambda box: box.fc.reconnect(),
+        read=lambda box: _verbinden_read(box),
+        apply=lambda box: box.action("WANIPConn1", "ForceTermination"),
         nachher=lambda: "Internet neu verbunden"),
     "ab_nachricht_loeschen": Action(
         "rot", "Die Anrufbeantworter-Nachricht wird gelöscht.", "nein — gelöscht ist gelöscht",
-        read=lambda box, ab, nachricht: f"Nachricht #{nachricht} auf AB {ab} vorhanden",
+        read=_msg_read,
         apply=lambda box, ab, nachricht: box.action("X_AVM-DE_TAM1", "DeleteMessage", NewIndex=ab, NewMessageIndex=nachricht),
-        nachher=lambda ab, nachricht: f"Nachricht #{nachricht} gelöscht"),
+        nachher=lambda ab, nachricht: f"Nachricht #{nachricht} gelöscht",
+        identity=lambda box, ab, nachricht: _msg_identity(box, ab, nachricht)),
 }

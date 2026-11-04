@@ -1,5 +1,9 @@
 # tests/test_actions.py
-from fritzbox_mcp.write import ACTIONS, plan_text, _phonebook_xml
+import pytest
+
+from fritzbox_mcp import write
+from fritzbox_mcp.box import BoxArgumentError
+from fritzbox_mcp.write import ACTIONS, PlanError, plan_text, _phonebook_xml
 
 
 class FakeLib:
@@ -19,18 +23,33 @@ class FakeLib:
         self.calls.append(("disable",))
 
 
+class _Cfg:
+    address = "192.0.2.1"
+
+
 class FakeBox:
-    def __init__(self, responses=None):
+    def __init__(self, responses=None, msgs=None, libstate=None):
         self.calls = []
         self.libs = []
         self.responses = responses or {}
+        self.msgs = msgs or []
+        self.libstate = libstate or {}
+        self.config = _Cfg()
 
     def action(self, service, action, **args):
         self.calls.append((service, action, args))
-        return self.responses.get((service, action), {})
+        r = self.responses.get((service, action), {})
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    def tam_messages(self, ab):
+        return self.msgs
 
     def lib(self, cls, **kw):
         lib = FakeLib(cls, kw)
+        for k, v in self.libstate.items():
+            setattr(lib, k, v)
         self.libs.append(lib)
         return lib
 
@@ -108,7 +127,117 @@ def test_rufumleitung_read_unknown(fx):
 
 
 def test_phonebook_xml_escapes():
-    x = _phonebook_xml(None, "A<&>B", "0711<1>")
+    x = _phonebook_xml("A<&>B", "0711<1>")
     assert "A&lt;&amp;&gt;B" in x and "0711&lt;1&gt;" in x
     assert "<uniqueid>" not in x
-    assert "<uniqueid>5</uniqueid>" in _phonebook_xml(5, "x", "1")
+
+
+# --- ehrlicher Read-back: der Fake-Zustand weicht bewusst von den Parametern ab ---
+
+MSG = {"Index": "7", "Date": "03.11.26 14:03", "Number": "0999000001", "Name": "Anrufer A", "Duration": "0:42", "New": "1"}
+HOST = {"NewHostName": "nas", "NewIPAddress": "192.0.2.20", "NewActive": 0, "NewMACAddress": "02:00:00:00:00:01"}
+
+
+def test_read_reflects_fake_state_not_params(fx):
+    dsl_up = {"NewConnectionStatus": "Connecting", "NewUptime": 12}
+    cases = [
+        ("wake_on_lan", dict(mac="02:00:00:00:00:99"), FakeBox({("Hosts1", "GetSpecificHostEntry"): HOST}), "nas (192.0.2.20) ist inaktiv"),
+        ("gast_wlan", dict(an=False), FakeBox(libstate={"is_enabled": True}), "Gast-WLAN an"),
+        ("ab_nachricht_gehoert", dict(ab=0, nachricht=7, gehoert=True), FakeBox(msgs=[MSG]), "ist neu"),
+        ("wlan_kanal", dict(band="5", kanal=36), FakeBox(libstate={"channel": 100}), "Kanal 100"),
+        ("wlan_funk", dict(band="5", an=False), FakeBox(libstate={"is_enabled": True}), "5 GHz an"),
+        ("anrufbeantworter", dict(ab=0, an=False), FakeBox({("X_AVM-DE_TAM1", "GetInfo"): {"NewEnable": 1}}), "AB 0 an"),
+        ("rufumleitung", dict(umleitung=2, an=False),
+         FakeBox({("X_AVM-DE_OnTel1", "GetDeflections"): {"NewDeflectionList": fx("deflections")}}), "an → 600"),
+        ("internet_sperre", dict(ip="192.0.2.20", sperren=False),
+         FakeBox({("Hosts1", "X_AVM-DE_GetSpecificHostEntryByIP"): HOST,
+                  ("X_AVM-DE_HostFilter1", "GetWANAccessByIP"): {"NewDisallow": 1}}), "nas (192.0.2.20): Internet gesperrt"),
+        ("neustart", {}, FakeBox({("DeviceInfo1", "GetInfo"): {"NewUpTime": 600}}), "läuft seit 10 min"),
+        ("neu_verbinden", {}, FakeBox({("WANIPConn1", "GetStatusInfo"): dsl_up}), "Connecting, seit 12 s"),
+        ("ab_nachricht_loeschen", dict(ab=0, nachricht=7), FakeBox(msgs=[MSG]), "vorhanden (03.11.26 14:03 · Anrufer A · Dauer 0:42)"),
+    ]
+    assert {c[0] for c in cases} | {"telefonbuch_eintrag"} == set(ACTIONS)
+    for name, p, box, want in cases:
+        assert want in ACTIONS[name].read(box, **p), name
+
+
+def test_read_loeschen_gone():
+    assert ACTIONS["ab_nachricht_loeschen"].read(FakeBox(msgs=[]), ab=0, nachricht=7) == "Nachricht #7 nicht vorhanden"
+
+
+def test_gehoert_read_listen_state():
+    m = dict(MSG, New="0")
+    assert "ist gehört" in ACTIONS["ab_nachricht_gehoert"].read(FakeBox(msgs=[m]), ab=0, nachricht=7, gehoert=False)
+
+
+def test_neu_verbinden_falls_back_to_ppp():
+    from fritzbox_mcp.box import BoxError
+    b = FakeBox({("WANIPConn1", "GetStatusInfo"): BoxError("Dienst fehlt"),
+                 ("WANPPPConnection1", "GetStatusInfo"): {"NewConnectionStatus": "Connected", "NewUptime": 99}})
+    assert ACTIONS["neu_verbinden"].read(b) == "Internet Connected, seit 99 s"
+
+
+def test_telefonbuch_after_reports_box_uid():
+    a = ACTIONS["telefonbuch_eintrag"]
+    assert a.after(FakeBox(), {"NewPhonebookEntryUniqueID": 77}, telefonbuch=0, name="x", nummer="1") == "angelegt mit UID 77"
+    assert "uniqueid" not in a.apply.__code__.co_varnames
+
+
+def test_apply_neustart_and_verbinden_use_box_action():
+    b = FakeBox()
+    ACTIONS["neustart"].apply(b)
+    ACTIONS["neu_verbinden"].apply(b)
+    assert [c[:2] for c in b.calls] == [("DeviceConfig1", "Reboot"), ("WANIPConn1", "ForceTermination")]
+
+
+# --- Ziel benennen und binden ---
+
+def test_loeschen_unknown_message_plan_error():
+    with pytest.raises(PlanError, match=r"Nachricht #9 gibt es auf AB 0 nicht"):
+        ACTIONS["ab_nachricht_loeschen"].identity(FakeBox(msgs=[MSG]), ab=0, nachricht=9)
+
+
+def test_message_identity_changes_with_message():
+    other = dict(MSG, Number="0999000002")
+    i1 = ACTIONS["ab_nachricht_loeschen"].identity(FakeBox(msgs=[MSG]), ab=0, nachricht=7)
+    i2 = ACTIONS["ab_nachricht_loeschen"].identity(FakeBox(msgs=[other]), ab=0, nachricht=7)
+    assert i1 != i2
+
+
+def test_wol_unknown_mac_is_plan_error():
+    for r in ({}, BoxArgumentError("x")):
+        with pytest.raises(PlanError, match="unbekannt in der Box"):
+            ACTIONS["wake_on_lan"].identity(FakeBox({("Hosts1", "GetSpecificHostEntry"): r}), mac="02:00:00:00:00:99")
+
+
+def test_sperre_identity_is_mac_behind_ip():
+    b = FakeBox({("Hosts1", "X_AVM-DE_GetSpecificHostEntryByIP"): HOST})
+    assert ACTIONS["internet_sperre"].identity(b, ip="192.0.2.20", sperren=True) == HOST["NewMACAddress"]
+
+
+# --- Selbstaussperrung ---
+
+def test_sperre_own_ip_refused(monkeypatch):
+    monkeypatch.setattr(write, "local_ips", lambda address: {"192.0.2.77"})
+    with pytest.raises(PlanError, match="IP dieses Rechners"):
+        ACTIONS["internet_sperre"].check(FakeBox(), ip="192.0.2.77", sperren=True)
+    ACTIONS["internet_sperre"].check(FakeBox(), ip="192.0.2.77", sperren=False)   # entsperren bleibt erlaubt
+    ACTIONS["internet_sperre"].check(FakeBox(), ip="192.0.2.20", sperren=True)
+
+
+def test_local_ips_survives_errors(monkeypatch):
+    import socket
+
+    def boom(*a, **k):
+        raise OSError("no net")
+    monkeypatch.setattr(socket, "getaddrinfo", boom)
+    monkeypatch.setattr(socket, "socket", boom)
+    assert write.local_ips("192.0.2.1") == set()
+
+
+def test_wlan_funk_off_warns_about_self_disconnect():
+    a = ACTIONS["wlan_funk"]
+    off = plan_text(a, "v", "n", "t", {"band": "5", "an": False})
+    on = plan_text(a, "v", "n", "t", {"band": "5", "an": True})
+    assert "trennt er sich damit selbst" in off and "per LAN" in off and "🟡" in off
+    assert "trennt er sich" not in on

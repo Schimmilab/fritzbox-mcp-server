@@ -22,12 +22,11 @@ from .write import ACTIONS, WLAN_SERVICE, PlanError, PlanStore, plan_text
 # Typen der Schreibparameter: ohne sie wäre das Schema untypisiert (Modell rät Strings/Zahlen).
 PARAM_TYPES: dict[str, object] = {
     "mac": str, "an": bool, "band": str, "kanal": int, "ab": int, "nachricht": int, "gehoert": bool,
-    "umleitung": int, "ip": str, "sperren": bool, "telefonbuch": int, "uid": int | None, "name": str,
+    "umleitung": int, "ip": str, "sperren": bool, "telefonbuch": int, "name": str,
     "nummer": str,
 }
 PARAM_DESC = {
     "band": 'Funkband, erlaubt: "2,4" oder "5"',
-    "uid": "Eindeutige ID eines bestehenden Eintrags; weglassen für neuen Eintrag",
 }
 
 
@@ -165,8 +164,7 @@ def _param(name: str, *, token: bool = False) -> inspect.Parameter:
     typ = PARAM_TYPES[name]
     if name in PARAM_DESC:
         typ = Annotated[typ, Field(description=PARAM_DESC[name])]
-    default = None if name == "uid" else inspect.Parameter.empty
-    return inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, annotation=typ, default=default)
+    return inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, annotation=typ)
 
 
 def _register_write(app, box, plans, name, a, safe):
@@ -175,25 +173,27 @@ def _register_write(app, box, plans, name, a, safe):
     if missing:
         raise RuntimeError(f"Aktion {name}: Parameter ohne Typ in PARAM_TYPES: {missing}")
     plist = [_param(p) for p in params]
-    # Pflichtparameter vor optionalen (uid hat Default None)
-    plist.sort(key=lambda x: x.default is not inspect.Parameter.empty)
     sig = inspect.Signature(plist)
 
-    defaults = {q.name: q.default for q in plist if q.default is not inspect.Parameter.empty}
+    def ziel(p) -> str:
+        """Verbotene Ziele ablehnen und die Identität des Ziels auflösen (echte Box-Abfrage)."""
+        if a.check:
+            a.check(box, **p)
+        return a.identity(box, **p) if a.identity else ""
 
     def planen(**p):
-        p = {**defaults, **p}  # fehlende optionale Parameter explizit füllen (apply/read erwarten sie)
         _check_band(p)
-        token = plans.issue(name, p)
-        return plan_text(a, a.read(box, **p), a.nachher(**p), token)
+        ident = ziel(p)   # unbekanntes Ziel → PlanError, bevor ein Token entsteht
+        token = plans.issue(name, p, ident)
+        return plan_text(a, a.read(box, **p), a.nachher(**p), token, p)
 
     def ausfuehren(token: str, **p):
-        p = {**defaults, **p}
         _check_band(p)
-        plans.redeem(token, name, p)
-        a.apply(box, **p)
+        plans.redeem(token, name, p, identity=lambda: ziel(p))
+        result = a.apply(box, **p)
         try:
-            return f"Ausgeführt. Ist-Zustand jetzt: {a.read(box, **p)}"
+            ist = a.after(box, result, **p) if a.after else a.read(box, **p)
+            return f"Ausgeführt. Ist-Zustand jetzt: {ist}"
         except Exception as e:  # z. B. Neustart: Box ist nach dem Anwenden nicht erreichbar
             return f"Ausgeführt. Ist-Zustand nicht lesbar: {e}"
 

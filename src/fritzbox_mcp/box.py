@@ -92,18 +92,22 @@ class Box:
 
     # --- Anrufbeantworter-Liste: URL nur zur Box selbst ---
 
-    def _allowed_hosts(self) -> set[str]:
-        host = self.config.address.rsplit(":", 1)[0] if self.config.address.count(":") == 1 else self.config.address
-        hosts = {host.lower()}
-        try:
-            hosts.update(socket.gethostbyname_ex(host)[2])
-        except OSError:
-            pass
-        return hosts
+    def _config_host(self) -> str:
+        a = self.config.address
+        return (a.rsplit(":", 1)[0] if a.count(":") == 1 else a).lower()
 
     def check_url(self, url: str) -> str:
+        """Nur http(s) zur Box selbst: Host = konfigurierte Adresse oder deren aufgelöste IP
+        (die Box nennt in URLs oft ihre IP, auch wenn man sie als fritz.box anspricht)."""
         p = urllib.parse.urlparse(url)
-        if p.scheme not in ("http", "https") or (p.hostname or "").lower() not in self._allowed_hosts():
+        host = (p.hostname or "").lower()
+        ok = p.scheme in ("http", "https") and bool(host)
+        if ok and host != self._config_host():
+            try:
+                ok = host in socket.gethostbyname_ex(self._config_host())[2]
+            except OSError:
+                ok = False
+        if not ok:
             raise self._fail("Die Box lieferte eine URL zu einem fremden Ziel — wird nicht geöffnet.")
         return url
 
