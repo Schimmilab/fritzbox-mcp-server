@@ -31,9 +31,11 @@ class FakeFC:
     modelname = "FRITZ!Box 7690"
     system_version = "8.50"
 
-    def __init__(self, raises=None, fail_after_apply=False, rights=""):
+    def __init__(self, raises=None, fail_after_apply=False, rights="", responses=None, readback_raises=None):
         self.calls, self.raises, self.rights = [], raises, rights
         self.fail_after_apply = fail_after_apply
+        self.responses = responses or {}          # (service, action) -> dict | Exception | callable(kw)
+        self.readback_raises = readback_raises    # (service, action) -> Exception, erst nach einem Schreibaufruf
         self.services = {"LANConfigSecurity1": object(), "Hosts1": object()}
 
     def call_action(self, service, action, **kw):
@@ -41,10 +43,16 @@ class FakeFC:
             raise self.raises
         if self.fail_after_apply and self.calls:
             raise OSError("down")
+        written = any(c[1] in ("SetEnable", "DeleteMessage", "MarkMessage") for c in self.calls)
+        if written and self.readback_raises and (service, action) in self.readback_raises:
+            raise self.readback_raises[(service, action)]
         self.calls.append((service, action, kw))
         if action == "X_AVM-DE_GetCurrentUser":
             return {"NewX_AVM-DE_CurrentUserRights": self.rights}
-        return {}
+        r = self.responses.get((service, action), {})
+        if isinstance(r, Exception):
+            raise r
+        return r(kw) if callable(r) else r
 
     def reboot(self):
         self.calls.append(("reboot",))
@@ -210,3 +218,57 @@ def test_readback_failure_does_not_hide_apply():
         type(fc).modelname = "FRITZ!Box 7690"
     assert out.startswith("Ausgeführt. Ist-Zustand nicht lesbar:")
     assert ("reboot",) in fc.calls
+
+
+def test_unexpected_exception_is_redacted():
+    c = cfg(password="geheim123")
+    app, _ = make(c, raises=ValueError("boom geheim123 http://fritz.box/x?sid=abcdef0123"))
+    out = text(app, "zugang_pruefen")
+    assert out.startswith("Fehler (unerwartet): ValueError:")
+    assert "geheim123" not in out and "abcdef0123" not in out
+
+
+def test_lib_exception_in_tool_is_translated():
+    app, _ = make(cfg(), raises=OSError("down"))
+    out = text(app, "hosts")
+    assert out.startswith("Fehler:") and "unerwartet" not in out
+
+
+def test_readback_oserror_does_not_hide_apply():
+    c = cfg(write=True)
+    resp = {("WLANConfiguration2", "GetInfo"): {"NewEnable": True}}
+    app, fc = make(c, responses=resp, readback_raises={("WLANConfiguration2", "GetInfo"): OSError("down")})
+    fc.services["WLANConfiguration2"] = object()
+    plan = text(app, "wlan_funk_planen", band="5", an=False)
+    token = re.search(r"Freigabe-Token: (\w+)", plan).group(1)
+    out = text(app, "wlan_funk_ausfuehren", token=token, band="5", an=False)
+    assert out.startswith("Ausgeführt.") and "nicht lesbar" in out
+    assert any(c_[1] == "SetEnable" for c_ in fc.calls)
+
+
+def test_tam_url_must_point_to_box(monkeypatch):
+    import urllib.request
+    opened = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: opened.append(a) or (_ for _ in ()).throw(AssertionError))
+    resp = {("X_AVM-DE_TAM1", "GetMessageList"): {"NewURL": "file:///etc/passwd"},
+            ("X_AVM-DE_TAM1", "GetInfo"): {"NewName": "AB", "NewEnable": 1, "NewMode": 0}}
+    app, _ = make(cfg(), responses=resp)
+    for tool, kw in (("anrufbeantworter", {}), ("anrufbeantworter_audio", {"nachricht": 1})):
+        out = text(app, tool, **kw)
+        assert out.startswith("Fehler:"), out
+    assert opened == []
+
+
+def test_tam_url_foreign_host_refused(monkeypatch):
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    resp = {("X_AVM-DE_TAM1", "GetMessageList"): {"NewURL": "http://evil.example/x?sid=1"},
+            ("X_AVM-DE_TAM1", "GetInfo"): {}}
+    app, _ = make(cfg(), responses=resp)
+    assert text(app, "anrufbeantworter").startswith("Fehler:")
+
+
+def test_protokoll_invalid_date_is_german_error():
+    app, _ = make(cfg(), responses={("DeviceInfo1", "GetDeviceLog"): {"NewDeviceLog": "x"}})
+    out = text(app, "protokoll", seit="gestern")
+    assert out.startswith("Fehler: seit: ungültiges Datum") and "ValueError" not in out

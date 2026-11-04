@@ -32,15 +32,37 @@ def target_path(download_dir: Path | None, name: str) -> Path:
     return p
 
 
-def download_url(box_address: str, path: str, sid: str) -> str:
-    """Die Box liefert in der Nachrichtenliste einen Pfad; der Download läuft über download.lua mit sid."""
+def download_url(list_url: str, path: str, sid: str) -> str:
+    """Die Box liefert in der Nachrichtenliste einen Pfad; der Download läuft über download.lua mit sid.
+    Schema/Host/Port kommen aus der von der Box gelieferten Listen-URL, nie aus dem Pfad."""
+    base = urllib.parse.urlparse(list_url)
     if path.startswith("http"):
+        p = urllib.parse.urlparse(path)
+        if (p.scheme, p.netloc) != (base.scheme, base.netloc):
+            raise AudioError("Die Box lieferte einen Download-Link zu einem fremden Ziel.")
         return path
     q = urllib.parse.urlencode({"path": urllib.parse.parse_qs(urllib.parse.urlparse(path).query).get("path", [path])[0], "sid": sid})
-    return f"http://{box_address}:49000/download.lua?{q}"
+    return f"{base.scheme}://{base.netloc}/download.lua?{q}"
 
 
-def fetch(url: str, dest: Path, timeout: float = 20.0) -> int:
-    data = urllib.request.urlopen(url, timeout=timeout).read()
-    dest.write_bytes(data)
-    return len(data)
+MAX_BYTES = 20 * 1024 * 1024
+
+
+def fetch(url: str, dest: Path, timeout: float = 20.0, max_bytes: int = MAX_BYTES) -> int:
+    size = 0
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r, open(dest, "wb") as f:
+            head = r.read(4)
+            if head != b"RIFF":
+                raise AudioError("Box lieferte keine WAV-Datei (Sitzung abgelaufen?)")
+            f.write(head)
+            size = len(head)
+            while chunk := r.read(64 * 1024):
+                size += len(chunk)
+                if size > max_bytes:
+                    raise AudioError(f"Aufnahme größer als {max_bytes // (1024 * 1024)} MB — abgebrochen.")
+                f.write(chunk)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return size

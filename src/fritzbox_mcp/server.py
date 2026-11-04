@@ -1,5 +1,6 @@
 """FastMCP-Server. Schreibwerkzeuge existieren nur, wenn FRITZ_WRITE (und für 🔴 FRITZ_WRITE_CRITICAL) gesetzt ist."""
 import functools
+from datetime import datetime
 import inspect
 import sys
 import urllib.parse
@@ -52,7 +53,7 @@ def build(c: Config, box: Box | None = None) -> FastMCP:
     def zugang_pruefen() -> str:
         """Modell, FRITZ!OS und Rechte des Box-Benutzers prüfen."""
         r = box.action("LANConfigSecurity1", "X_AVM-DE_GetCurrentUser")["NewX_AVM-DE_CurrentUserRights"]
-        return fmt.rights(box.fc.modelname, box.fc.system_version, r, c.write)
+        return fmt.rights(box.attr("modelname"), box.attr("system_version"), r, c.write)
 
     @app.tool
     @safe
@@ -72,7 +73,7 @@ def build(c: Config, box: Box | None = None) -> FastMCP:
     def wlan_status() -> str:
         """WLAN-Funkteile der Box (2,4 GHz, 5 GHz, Gast): an/aus, SSID, Kanal, Autokanal, Geräte."""
         out = []
-        services = box.fc.services  # dict: Dienstname -> Service
+        services = box.attr("services")  # dict: Dienstname -> Service
         for i in (1, 2, 3):
             if f"WLANConfiguration{i}" in services:
                 w = box.lib(FritzWLAN, service=i)
@@ -84,6 +85,11 @@ def build(c: Config, box: Box | None = None) -> FastMCP:
     @safe
     def protokoll(seit: str | None = None, stichwort: str | None = None, limit: int = 50) -> str:
         """Box-Protokoll (neueste zuerst). seit: ISO-Datum/-Zeit, stichwort: Textfilter."""
+        if seit:
+            try:
+                datetime.fromisoformat(seit)
+            except ValueError:
+                raise BoxError("seit: ungültiges Datum (ISO, z. B. 2026-11-04 oder 2026-11-04T06:30)") from None
         return fmt.log(box.action("DeviceInfo1", "GetDeviceLog")["NewDeviceLog"].splitlines(), seit, stichwort, limit)
 
     @app.tool
@@ -107,28 +113,24 @@ def build(c: Config, box: Box | None = None) -> FastMCP:
                  for x in box.lib(FritzCall).get_calls(days=tage)]
         return fmt.calls(calls, art, limit)
 
-    def _tam_xml(ab: int) -> str:
-        url = box.action("X_AVM-DE_TAM1", "GetMessageList", NewIndex=ab)["NewURL"]
-        return urllib.request.urlopen(url, timeout=c.timeout).read().decode()
-
     @app.tool
     @safe
     def anrufbeantworter(ab: int = 0) -> str:
         """Anrufbeantworter: Status und Nachrichten (Zeit, Anrufer, Dauer, neu/gehört). Markiert nichts."""
-        return fmt.tam(box.action("X_AVM-DE_TAM1", "GetInfo", NewIndex=ab), _tam_xml(ab))
+        return fmt.tam(box.action("X_AVM-DE_TAM1", "GetInfo", NewIndex=ab), box.tam_xml(ab))
 
     @app.tool
     @safe
     def anrufbeantworter_audio(nachricht: int, ab: int = 0) -> str:
         """Lädt eine AB-Nachricht als WAV nach FRITZ_DOWNLOAD_DIR. Markiert nichts als gehört."""
-        url = box.action("X_AVM-DE_TAM1", "GetMessageList", NewIndex=ab)["NewURL"]
+        url = box.tam_url(ab)
         sid = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("sid", [""])[0]
-        msgs = fmt.tam_messages(urllib.request.urlopen(url, timeout=c.timeout).read().decode())
+        msgs = fmt.tam_messages(box.tam_xml(ab, url))
         msg = next((m for m in msgs if m.get("Index") == str(nachricht)), None)
         if not msg or not msg.get("Path"):
             return f"Nachricht #{nachricht} nicht gefunden oder ohne Aufnahme."
         dest = audio.target_path(c.download_dir, audio.safe_filename(msg))
-        size = audio.fetch(audio.download_url(c.address, msg["Path"], sid), dest)
+        size = audio.fetch(audio.download_url(url, msg["Path"], sid), dest)
         return f"Gespeichert: {dest} ({size / 1024:.0f} KB)"
 
     if c.write:
@@ -148,6 +150,8 @@ def _safe(c: Config):
                 return redact(fn(*a, **kw), secrets=[c.password])
             except (BoxError, PlanError, audio.AudioError) as e:
                 return redact(f"Fehler: {e}", secrets=[c.password])
+            except Exception as e:  # letzte Rückfallebene: nie Traceback/Rohtext ungeschwärzt ans Modell
+                return redact(f"Fehler (unerwartet): {type(e).__name__}: {e}", secrets=[c.password])
         return wrapper
     return deco
 
@@ -190,7 +194,7 @@ def _register_write(app, box, plans, name, a, safe):
         a.apply(box, **p)
         try:
             return f"Ausgeführt. Ist-Zustand jetzt: {a.read(box, **p)}"
-        except BoxError as e:  # z. B. Neustart: Box ist nach dem Anwenden nicht erreichbar
+        except Exception as e:  # z. B. Neustart: Box ist nach dem Anwenden nicht erreichbar
             return f"Ausgeführt. Ist-Zustand nicht lesbar: {e}"
 
     hint = ' Band: "2,4" oder "5".' if "band" in params else ""

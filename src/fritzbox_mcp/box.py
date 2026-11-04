@@ -2,11 +2,17 @@
 """Dünne Hülle um fritzconnection: eine Verbindung, deutsche Fehler, keine Geheimnisse."""
 from __future__ import annotations
 
+import inspect
+import socket
+import urllib.parse
+import urllib.request
 from typing import Any, Callable
 
+import requests
 from fritzconnection import FritzConnection
 from fritzconnection.core.exceptions import (
-    FritzAuthorizationError, FritzConnectionException, FritzServiceError, FritzActionError,
+    FritzActionError, FritzArgumentError, FritzArrayIndexError, FritzAuthorizationError,
+    FritzConnectionException, FritzInternalError, FritzLookUpError, FritzServiceError,
 )
 
 from .config import Config
@@ -15,6 +21,10 @@ from .redact import redact
 
 class BoxError(Exception):
     """Für das Modell bestimmte Fehlermeldung (Deutsch, geschwärzt)."""
+
+
+class BoxArgumentError(BoxError):
+    """Die Box hat Wert/Index der Anfrage abgelehnt (z. B. unbekannte MAC)."""
 
 
 def _default_factory(c: Config) -> FritzConnection:
@@ -27,8 +37,8 @@ class Box:
         self._factory = factory
         self._fc = None
 
-    def _fail(self, msg: str) -> BoxError:
-        return BoxError(redact(msg, secrets=[self.config.password]))
+    def _fail(self, msg: str, cls=BoxError) -> BoxError:
+        return cls(redact(msg, secrets=[self.config.password]))
 
     @property
     def fc(self):
@@ -37,24 +47,135 @@ class Box:
                 self._fc = self._factory(self.config)
             except FritzAuthorizationError:
                 raise self._fail("Anmeldung an der FRITZ!Box fehlgeschlagen: Benutzer/Passwort prüfen.") from None
-            except (FritzConnectionException, OSError) as e:
+            except (FritzConnectionException, OSError, requests.exceptions.RequestException) as e:
                 raise self._fail(f"FRITZ!Box unter {self.config.address} nicht erreichbar ({type(e).__name__}).") from None
         return self._fc
+
+    def translate(self, exc: BaseException, service: str, action: str) -> BoxError | None:
+        """fritzconnection-/requests-/OSError → BoxError (deutsch, geschwärzt); None = nicht unsere Klasse."""
+        if isinstance(exc, FritzAuthorizationError):
+            return self._fail(
+                f"Anmeldung abgelehnt oder Recht fehlt für {service}/{action}. "
+                "Benutzer braucht in der Box das passende Recht (z. B. „FRITZ!Box Einstellungen“).")
+        if isinstance(exc, FritzServiceError):
+            return self._fail(f"Dienst {service} ist auf dieser Box nicht verfügbar (Modell/FRITZ!OS zu alt?).")
+        if isinstance(exc, FritzActionError):
+            return self._fail(f"Aktion {action} wird von {service} nicht unterstützt.")
+        if isinstance(exc, (FritzArrayIndexError, FritzArgumentError, FritzLookUpError)):
+            return self._fail(f"Ungültiger Wert/Index für {service}/{action} — Box hat die Anfrage abgelehnt.",
+                              BoxArgumentError)
+        if isinstance(exc, FritzInternalError):
+            return self._fail(f"Die Box meldet einen internen Fehler bei {service}/{action}.")
+        if isinstance(exc, (FritzConnectionException, OSError, requests.exceptions.RequestException)):
+            return self._fail(f"Verbindung zur FRITZ!Box abgebrochen ({type(exc).__name__}).")
+        return None
 
     def action(self, service: str, action: str, **args) -> dict:
         try:
             return self.fc.call_action(service, action, **args)
-        except FritzAuthorizationError:
-            raise self._fail(
-                f"Anmeldung abgelehnt oder Recht fehlt für {service}/{action}. "
-                "Benutzer braucht in der Box das passende Recht (z. B. „FRITZ!Box Einstellungen“).") from None
-        except FritzServiceError:
-            raise self._fail(f"Dienst {service} ist auf dieser Box nicht verfügbar (Modell/FRITZ!OS zu alt?).") from None
-        except FritzActionError:
-            raise self._fail(f"Aktion {action} wird von {service} nicht unterstützt.") from None
-        except (FritzConnectionException, OSError) as e:
-            raise self._fail(f"Verbindung zur FRITZ!Box abgebrochen ({type(e).__name__}).") from None
+        except BoxError:
+            raise
+        except Exception as e:
+            t = self.translate(e, service, action)
+            if t is None:
+                raise
+            raise t from None
+
+    def attr(self, name: str):
+        """Attribut der fritzconnection-Verbindung (modelname, services …) mit Fehlerübersetzung."""
+        return _Translating(self, self.fc, "FritzConnection").__getattr__(name)
 
     def lib(self, cls, **kw):
-        """Instanz einer fritzconnection-Bibliotheksklasse auf der gemeinsamen Verbindung."""
-        return cls(fc=self.fc, **kw)
+        """Instanz einer fritzconnection-Bibliotheksklasse auf der gemeinsamen Verbindung;
+        Methoden- UND Property-Zugriffe übersetzen Ausnahmen wie `action`."""
+        return _Translating(self, cls(fc=self.fc, **kw), cls.__name__)
+
+    # --- Anrufbeantworter-Liste: URL nur zur Box selbst ---
+
+    def _allowed_hosts(self) -> set[str]:
+        host = self.config.address.rsplit(":", 1)[0] if self.config.address.count(":") == 1 else self.config.address
+        hosts = {host.lower()}
+        try:
+            hosts.update(socket.gethostbyname_ex(host)[2])
+        except OSError:
+            pass
+        return hosts
+
+    def check_url(self, url: str) -> str:
+        p = urllib.parse.urlparse(url)
+        if p.scheme not in ("http", "https") or (p.hostname or "").lower() not in self._allowed_hosts():
+            raise self._fail("Die Box lieferte eine URL zu einem fremden Ziel — wird nicht geöffnet.")
+        return url
+
+    def tam_url(self, ab: int) -> str:
+        return self.check_url(self.action("X_AVM-DE_TAM1", "GetMessageList", NewIndex=ab)["NewURL"])
+
+    def tam_xml(self, ab: int, url: str | None = None) -> str:
+        url = url or self.tam_url(ab)
+        try:
+            return urllib.request.urlopen(self.check_url(url), timeout=self.config.timeout).read().decode()
+        except BoxError:
+            raise
+        except Exception as e:
+            t = self.translate(e, "X_AVM-DE_TAM1", "GetMessageList")
+            if t is None:
+                raise
+            raise t from None
+
+    def tam_messages(self, ab: int) -> list[dict]:
+        from . import format as fmt
+        return fmt.tam_messages(self.tam_xml(ab))
+
+
+def _wrap_call(box: Box, fn: Callable, label: str, name: str):
+    def call(*a, **kw):
+        try:
+            r = fn(*a, **kw)
+        except BoxError:
+            raise
+        except Exception as e:
+            t = box.translate(e, label, name)
+            if t is None:
+                raise
+            raise t from None
+        if inspect.isgenerator(r):
+            return _wrap_gen(box, r, label, name)
+        return r
+    return call
+
+
+def _wrap_gen(box: Box, gen, label: str, name: str):
+    try:
+        yield from gen
+    except BoxError:
+        raise
+    except Exception as e:
+        t = box.translate(e, label, name)
+        if t is None:
+            raise
+        raise t from None
+
+
+class _Translating:
+    """Proxy: jeder Attributzugriff und jeder Aufruf übersetzt Ausnahmen wie Box.action."""
+
+    def __init__(self, box: Box, obj, label: str):
+        object.__setattr__(self, "_box", box)
+        object.__setattr__(self, "_obj", obj)
+        object.__setattr__(self, "_label", label)
+
+    def __getattr__(self, name):
+        box, obj, label = self._box, self._obj, self._label
+        try:
+            v = getattr(obj, name)
+        except BoxError:
+            raise
+        except Exception as e:
+            t = box.translate(e, label, name)
+            if t is None:
+                raise
+            raise t from None
+        return _wrap_call(box, v, label, name) if callable(v) else v
+
+    def __setattr__(self, name, value):
+        setattr(self._obj, name, value)

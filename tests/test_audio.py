@@ -1,6 +1,9 @@
 # tests/test_audio.py
+import io
+import urllib.request
+
 import pytest
-from fritzbox_mcp.audio import safe_filename, target_path, download_url, AudioError
+from fritzbox_mcp.audio import safe_filename, target_path, download_url, fetch, AudioError
 
 
 def test_safe_filename():
@@ -28,16 +31,70 @@ def test_target_rejects_traversal(tmp_path):
         target_path(tmp_path, "../evil.wav")
 
 
+LIST = "http://192.0.2.1:49200/tamcalllist.lua?sid=abc123"
+
+
 def test_download_url_relative_path():
-    u = download_url("192.0.2.1", "/download.lua?path=/data/tam/rec/rec.0.001&foo=1", "abc123")
-    assert u.startswith("http://192.0.2.1:49000/download.lua?")
+    u = download_url(LIST, "/download.lua?path=/data/tam/rec/rec.0.001&foo=1", "abc123")
+    assert u.startswith("http://192.0.2.1:49200/download.lua?")      # Host/Port aus der Listen-URL
     assert "path=%2Fdata%2Ftam%2Frec%2Frec.0.001" in u and "sid=abc123" in u
 
 
 def test_download_url_plain_path():
-    u = download_url("192.0.2.1", "/data/tam/rec.001", "sid9")
+    u = download_url(LIST, "/data/tam/rec.001", "sid9")
     assert "path=%2Fdata%2Ftam%2Frec.001" in u and "sid=sid9" in u
 
 
-def test_download_url_absolute_passthrough():
-    assert download_url("192.0.2.1", "http://x.example/a.wav?sid=1", "s") == "http://x.example/a.wav?sid=1"
+def test_download_url_https_scheme_kept():
+    assert download_url("https://192.0.2.1:49443/x?sid=1", "/p", "s").startswith("https://192.0.2.1:49443/download.lua?")
+
+
+def test_download_url_absolute_same_host_passthrough():
+    assert download_url(LIST, "http://192.0.2.1:49200/a.wav?sid=1", "s") == "http://192.0.2.1:49200/a.wav?sid=1"
+
+
+def test_download_url_absolute_foreign_host_refused():
+    with pytest.raises(AudioError, match="fremden Ziel"):
+        download_url(LIST, "http://evil.example/a.wav?sid=1", "s")
+
+
+class _Resp:
+    def __init__(self, data):
+        self._b = io.BytesIO(data)
+
+    def read(self, n=-1):
+        return self._b.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_fetch_ok(tmp_path, monkeypatch):
+    data = b"RIFF" + b"x" * 1000
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=0: _Resp(data))
+    dest = tmp_path / "a.wav"
+    assert fetch("http://x/a", dest) == len(data) and dest.read_bytes() == data
+
+
+def test_fetch_not_wav_deletes_partial(tmp_path, monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=0: _Resp(b"<html>Login</html>"))
+    dest = tmp_path / "a.wav"
+    with pytest.raises(AudioError, match="keine WAV-Datei"):
+        fetch("http://x/a", dest)
+    assert not dest.exists()
+
+
+def test_fetch_too_big_deletes_partial(tmp_path, monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=0: _Resp(b"RIFF" + b"x" * 5000))
+    dest = tmp_path / "a.wav"
+    with pytest.raises(AudioError, match="größer"):
+        fetch("http://x/a", dest, max_bytes=1000)
+    assert not dest.exists()
+
+
+def test_fetch_default_limit_is_20_mb():
+    from fritzbox_mcp import audio
+    assert audio.MAX_BYTES == 20 * 1024 * 1024

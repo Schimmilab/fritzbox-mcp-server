@@ -1,7 +1,9 @@
 # tests/test_box.py
 import pytest
-from fritzconnection.core.exceptions import FritzAuthorizationError, FritzServiceError, FritzConnectionException
-from fritzbox_mcp.box import Box, BoxError
+import requests
+from fritzconnection.core.exceptions import (FritzAuthorizationError, FritzServiceError, FritzConnectionException,
+                                            FritzArrayIndexError, FritzArgumentValueError)
+from fritzbox_mcp.box import Box, BoxError, BoxArgumentError
 from fritzbox_mcp.config import Config
 
 CFG = Config(address="fritz.box", user="leser", password="geheim", download_dir=None, write=False, write_critical=False)
@@ -48,3 +50,61 @@ def test_unreachable():
 def test_action_passthrough():
     box = Box(CFG, factory=lambda c: FakeFC(result={"NewX": 1}))
     assert box.action("S1", "A") == {"NewX": 1}
+
+
+class Lib:
+    """Wie eine fritzconnection-Bibliotheksklasse: Methode UND Property rufen fc.call_action."""
+    def __init__(self, fc, **kw):
+        self.fc = fc
+
+    def get_thing(self):
+        return self.fc.call_action("S1", "A")
+
+    @property
+    def prop(self):
+        return self.fc.call_action("S1", "B")
+
+
+@pytest.mark.parametrize("exc,match", [
+    (FritzAuthorizationError("401 for geheim"), "Anmeldung abgelehnt"),
+    (FritzServiceError("x"), "nicht verfügbar"),
+    (FritzConnectionException("timeout"), "Verbindung"),
+    (OSError("geheim down"), "Verbindung"),
+    (requests.exceptions.ReadTimeout("geheim sid=abcdef0123"), "Verbindung"),
+])
+def test_lib_method_and_property_translate(exc, match):
+    lib = Box(CFG, factory=lambda c: FakeFC(exc=exc)).lib(Lib)
+    for access in (lambda: lib.get_thing(), lambda: lib.prop):
+        with pytest.raises(BoxError, match=match) as e:
+            access()
+        assert "geheim" not in str(e.value) and "abcdef0123" not in str(e.value)
+
+
+def test_lib_passthrough_and_ctor_kwargs():
+    lib = Box(CFG, factory=lambda c: FakeFC(result={"NewX": 1})).lib(Lib)
+    assert lib.get_thing() == {"NewX": 1} and lib.prop == {"NewX": 1}
+
+
+@pytest.mark.parametrize("exc", [FritzArrayIndexError("i"), FritzArgumentValueError("v")])
+def test_argument_errors_are_not_connection_errors(exc):
+    box = Box(CFG, factory=lambda c: FakeFC(exc=exc))
+    with pytest.raises(BoxArgumentError, match="Ungültiger Wert/Index für S1/A") as e:
+        box.action("S1", "A")
+    assert "abgebrochen" not in str(e.value)
+    with pytest.raises(BoxArgumentError, match="Ungültiger Wert/Index"):
+        box.lib(Lib).get_thing()
+
+
+def test_requests_exception_in_action():
+    box = Box(CFG, factory=lambda c: FakeFC(exc=requests.exceptions.ConnectTimeout("t")))
+    with pytest.raises(BoxError, match="abgebrochen"):
+        box.action("S1", "A")
+
+
+def test_attr_translates():
+    class BadFC:
+        @property
+        def modelname(self):
+            raise OSError("down")
+    with pytest.raises(BoxError, match="abgebrochen"):
+        Box(CFG, factory=lambda c: BadFC()).attr("modelname")
