@@ -15,6 +15,7 @@ from fritzconnection.lib.fritzwlan import FritzGuestWLAN, FritzWLAN
 
 from .box import BoxArgumentError, BoxError
 from .format import _txt
+from . import wireguard as wg
 
 
 class PlanError(Exception):
@@ -218,6 +219,27 @@ def _deflection_state(box, did: int) -> str:
     return f"Umleitung {did} nicht gefunden"
 
 
+def _wg_read(box, name: str) -> str:
+    c = wg.find_by_name(box.api, name)
+    return wg.describe(c) if c else f"keine WireGuard-Verbindung „{name}“"
+
+
+def _wg_check_new(box, name: str) -> None:
+    if not wg.NAME_RE.match(name):
+        raise PlanError("Name: 1–32 Zeichen, Buchstaben, Ziffern, Leerzeichen, Punkt, Binde- und Unterstrich.")
+    if box.config.download_dir is None:
+        raise PlanError("FRITZ_DOWNLOAD_DIR ist nicht gesetzt — die Client-Konfiguration hätte kein Ziel.")
+    if wg.find_by_name(box.api, name):
+        raise PlanError(f"Es gibt schon eine WireGuard-Verbindung „{name}“.")
+
+
+def _wg_identity(box, name: str) -> str:
+    c = wg.find_by_name(box.api, name)
+    if not c:
+        raise PlanError(f"Keine WireGuard-Verbindung „{name}“.")
+    return c["UID"]
+
+
 def _phonebook_xml(name: str, nummer: str) -> str:
     return (f"<?xml version=\"1.0\" encoding=\"utf-8\"?><contact><category>0</category>"
             f"<person><realName>{escape(name)}</realName></person>"
@@ -282,7 +304,28 @@ ACTIONS: dict[str, Action] = {
             NewPhonebookEntryData=_phonebook_xml(name, nummer)),
         nachher=lambda telefonbuch, name, nummer: f"neuer Eintrag {name}: {nummer}",
         after=_pb_after),
+    "wireguard_anlegen": Action(
+        "gelb", "Eine neue WireGuard-Verbindung (Einzelgerät) wird angelegt: Wer die erzeugte Konfiguration hat, "
+                "kommt von außen ins Heimnetz. Die Konfiguration (geheim) landet nur als Datei (0600) in "
+                "FRITZ_DOWNLOAD_DIR/wireguard/, nie im Chat."
+                " ⚠️ Die Box verlangt dafür eine Bestätigung: Nach dem Ausführen innerhalb von 90 s eine Taste an der FRITZ!Box drücken (oder den angesagten Code am Telefon wählen). Ohne Bestätigung ändert sich nichts.",
+        "ja (Verbindung wieder löschen)",
+        read=lambda box, name: _wg_read(box, name),
+        apply=lambda box, name: wg.create(box.api, box.config.download_dir, name),
+        nachher=lambda name: f"neue WireGuard-Verbindung „{name}“ + Konfigurationsdatei und QR-Code",
+        check=lambda box, name: _wg_check_new(box, name),
+        after=lambda box, res, name: res),
     # 🔴
+    "wireguard_loeschen": Action(
+        "rot", "Die WireGuard-Verbindung wird gelöscht; ein Gerät, das sie gerade nutzt, verliert sofort den "
+               "Zugang ins Heimnetz. Ist das der Weg, über den dieser Server gerade läuft, trennt er sich selbst."
+               " ⚠️ Die Box verlangt dafür eine Bestätigung: Nach dem Ausführen innerhalb von 90 s eine Taste an der FRITZ!Box drücken (oder den angesagten Code am Telefon wählen). Ohne Bestätigung ändert sich nichts.",
+        "nein (neu anlegen gibt neue Schlüssel; Gerät muss neu eingerichtet werden)",
+        read=lambda box, name: _wg_read(box, name),
+        apply=lambda box, name: wg.delete(box.api, name),
+        nachher=lambda name: f"WireGuard-Verbindung „{name}“ gelöscht",
+        identity=lambda box, name: _wg_identity(box, name),
+        after=lambda box, res, name: res),
     "wlan_funk_aus": Action(
         "rot", "Das Funkband wird ausgeschaltet; alle Geräte dieses Bands verlieren die Verbindung. "
                "Läuft dieser Server über WLAN in diesem Band, trennt er sich damit selbst; "

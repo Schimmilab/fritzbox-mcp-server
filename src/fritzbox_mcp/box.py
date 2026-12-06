@@ -27,6 +27,17 @@ class BoxArgumentError(BoxError):
     """Die Box hat Wert/Index der Anfrage abgelehnt (z. B. unbekannte MAC)."""
 
 
+class ApiError(BoxError):
+    """Fehlerantwort der REST-Schnittstelle /api/v0 (Status + Fehlercodes der Box)."""
+
+    def __init__(self, msg: str, status: int, codes: list[int]):
+        super().__init__(msg)
+        self.status, self.codes = status, codes
+
+
+NO_SID = "0000000000000000"
+
+
 def _default_factory(c: Config) -> FritzConnection:
     return FritzConnection(address=c.address, user=c.user, password=c.password, timeout=c.timeout)
 
@@ -121,6 +132,48 @@ class Box:
         """Instanz einer fritzconnection-Bibliotheksklasse auf der gemeinsamen Verbindung;
         Methoden- UND Property-Zugriffe übersetzen Ausnahmen wie `action`."""
         return _Translating(self, cls(fc=self.fc, **kw), cls.__name__)
+
+    # --- REST-Schnittstelle der Weboberfläche (/api/v0), undokumentiert — nur für WireGuard ---
+
+    def _sid(self, renew: bool = False) -> str:
+        hi = self.fc.http_interface
+        if renew or not hi.sid or hi.sid == NO_SID:
+            hi._set_sid_from_box()   # login_sid.lua (PBKDF2), fritzconnection
+        if not hi.sid or hi.sid == NO_SID:
+            raise self._fail("Anmeldung an der Weboberfläche fehlgeschlagen (keine Session-ID).")
+        return hi.sid
+
+    def api(self, method: str, path: str, body: dict | None = None):
+        """Ein Aufruf gegen /api/v0/<path>. Bei abgelaufener Session einmal neu anmelden."""
+        try:
+            base = self.fc.http_interface.router_url
+            for attempt in (0, 1):
+                headers = {"AUTHORIZATION": f"AVM-SID {self._sid(renew=attempt == 1)}",
+                           "Content-Type": "application/json", "Client-Name": "fritzbox-mcp"}
+                r = self.fc.session.request(method, f"{base}/api/v0/{path}", headers=headers,
+                                            json=body, timeout=self.config.timeout)
+                if r.status_code in (401, 403) and attempt == 0:
+                    continue
+                break
+        except BoxError:
+            raise
+        except Exception as e:
+            t = self.translate(e, "api/v0", path)
+            if t is None:
+                raise
+            raise t from None
+        try:
+            data = r.json() if r.text.strip() else {}
+        except ValueError:
+            data = {}
+        if r.status_code >= 400:
+            errs = data.get("errors", []) if isinstance(data, dict) else []
+            codes = [int(e["code"]) for e in errs if isinstance(e, dict) and str(e.get("code", "")).isdigit()]
+            msgs = "; ".join(str(e.get("message", ""))[:120] for e in errs if isinstance(e, dict))
+            raise ApiError(redact(f"Box lehnt {method} {path} ab (HTTP {r.status_code}"
+                                  f"{', ' + msgs if msgs else ''}).", secrets=[self.config.password]),
+                           r.status_code, codes)
+        return data
 
     # --- Anrufbeantworter-Liste: URL nur zur Box selbst ---
 

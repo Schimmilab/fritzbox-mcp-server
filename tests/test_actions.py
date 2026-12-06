@@ -25,10 +25,12 @@ class FakeLib:
 
 class _Cfg:
     address = "192.0.2.1"
+    download_dir = None
 
 
 class FakeBox:
-    def __init__(self, responses=None, msgs=None, libstate=None):
+    def __init__(self, responses=None, msgs=None, libstate=None, api=None):
+        self.api = api
         self.calls = []
         self.libs = []
         self.responses = responses or {}
@@ -54,6 +56,31 @@ class FakeBox:
         return lib
 
 
+def _wg_api():
+    data = {"connection": [{"UID": "vpnconnection6002", "name": "iPhone", "state": "ready", "activated": "1",
+                            "wg_connection_type": "2", "wg_allowed_ips": "192.168.177.201/32"}],
+            "global": [{"UID": "global1"}]}
+    return lambda method, path, body=None: data
+
+
+def test_wireguard_plan_checks():
+    box = FakeBox(api=_wg_api())
+    with pytest.raises(PlanError, match="FRITZ_DOWNLOAD_DIR"):
+        ACTIONS["wireguard_anlegen"].check(box, name="iPad")
+    box.config.download_dir = "/tmp/x"
+    try:
+        with pytest.raises(PlanError, match="schon"):
+            ACTIONS["wireguard_anlegen"].check(box, name="iPhone")
+        with pytest.raises(PlanError, match="Name"):
+            ACTIONS["wireguard_anlegen"].check(box, name="../x")
+    finally:
+        box.config.download_dir = None
+    assert ACTIONS["wireguard_loeschen"].identity(box, name="iPhone") == "vpnconnection6002"
+    with pytest.raises(PlanError, match="Keine"):
+        ACTIONS["wireguard_loeschen"].identity(box, name="iPad")
+    assert ACTIONS["wireguard_loeschen"].tier == "rot" and ACTIONS["wireguard_anlegen"].tier == "gelb"
+
+
 def test_all_tiers_valid():
     assert {a.tier for a in ACTIONS.values()} <= {"gruen", "gelb", "rot"}
 
@@ -62,7 +89,7 @@ def test_expected_actions_present():
     assert set(ACTIONS) == {
         "wake_on_lan", "gast_wlan", "ab_nachricht_gehoert",
         "wlan_kanal", "wlan_funk_an", "wlan_funk_aus", "anrufbeantworter", "rufumleitung", "internet_sperre", "telefonbuch_eintrag",
-        "neustart", "neu_verbinden", "ab_nachricht_loeschen",
+        "neustart", "neu_verbinden", "ab_nachricht_loeschen", "wireguard_anlegen", "wireguard_loeschen",
     }
 
 
@@ -156,6 +183,8 @@ def test_read_reflects_fake_state_not_params(fx):
         ("neustart", {}, FakeBox({("DeviceInfo1", "GetInfo"): {"NewUpTime": 600}}), "läuft seit 10 min"),
         ("neu_verbinden", {}, FakeBox({("WANIPConn1", "GetStatusInfo"): dsl_up}), "Connecting, seit 12 s"),
         ("ab_nachricht_loeschen", dict(ab=0, nachricht=7), FakeBox(msgs=[MSG]), "vorhanden (03.11.26 14:03 · Anrufer A · Dauer 0:42)"),
+        ("wireguard_anlegen", dict(name="iPad"), FakeBox(api=_wg_api()), "keine WireGuard-Verbindung „iPad“"),
+        ("wireguard_loeschen", dict(name="iPhone"), FakeBox(api=_wg_api()), "iPhone — 🟢 verbunden"),
     ]
     assert {c[0] for c in cases} | {"telefonbuch_eintrag"} == set(ACTIONS)
     for name, p, box, want in cases:

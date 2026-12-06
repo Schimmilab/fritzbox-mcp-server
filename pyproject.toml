@@ -12,6 +12,7 @@ dependencies = [
     "fritzconnection>=1.15,<2",
     "requests>=2.31,<3",
     "pydantic>=2.7,<3",
+    "segno>=1.6,<2",   # QR-Code der WireGuard-Client-Konfiguration (reines Python)
 ]
 
 [project.optional-dependencies]

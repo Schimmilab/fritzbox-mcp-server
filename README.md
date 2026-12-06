@@ -134,6 +134,25 @@ Als `band` gilt `"2,4"` oder `"5"`.
 
 Das Token bindet nur Parameter und Ziel. Es beweist nicht, dass jemand zugestimmt hat; ein Modell kann Plan und Ausführung direkt hintereinander aufrufen. Die eigentliche Sperre ist die Werkzeug-Berechtigung deines MCP-Clients: **Setze `*_ausfuehren`-Werkzeuge nie auf eine Allowlist und aktiviere dafür kein Auto-Approve.** Der Client muss bei jedem Ausführen nachfragen.
 
+## WireGuard (seit 05.12.2026)
+
+TR-064 kennt kein WireGuard (am Ist geprüft: 37 Dienste der 7690, keiner dafür). Die drei WireGuard-Werkzeuge
+sprechen deshalb die **undokumentierte REST-Schnittstelle der Weboberfläche** (`/api/v0/generic/vpn`,
+Anmeldung per `AVM-SID`). Abgeleitet aus dem Verkehr der Oberfläche unter FRITZ!OS 8.50.
+
+| Werkzeug | Stufe | Was passiert |
+|---|---|---|
+| `wireguard_verbindungen` | lesen | Name, verbunden/nicht verbunden, seit wann, von welcher IP, Tunnel-IP. Nie Schlüssel. |
+| `wireguard_anlegen_planen/_ausfuehren` | 🟡 | Einzelgerät anlegen. Die Box erzeugt die Schlüssel; die Client-Konfiguration geht als `.conf` und QR-PNG (beide 0600) nach `FRITZ_DOWNLOAD_DIR/wireguard/`. |
+| `wireguard_loeschen_planen/_ausfuehren` | 🔴 | Verbindung löschen (nur mit `FRITZ_WRITE_CRITICAL`). |
+
+- **Zwei-Faktor:** Die Box verlangt für Anlegen und Löschen eine Bestätigung. Das Werkzeug stößt sie an und
+  wartet bis zu 90 s: In der Zeit eine Taste an der Box drücken (oder den Code am Telefon wählen). Ohne
+  Bestätigung wird abgebrochen und nichts geändert.
+- ⚠️ Nach einem FRITZ!OS-Update kann die Schnittstelle anders aussehen. Das Lesewerkzeug meldet dann
+  „Schnittstelle hat sich geändert“ statt falscher Daten; vor dem nächsten Schreiben einmal lesen.
+- Ausgaben laufen zusätzlich durch eine Schwärzung für WireGuard-Schlüssel (`PrivateKey = ***`).
+
 ## Reichweite: was jeder Schalter dem Modell erlaubt
 
 | Schalter | Was das Modell kann | Schlimmster Fall |
