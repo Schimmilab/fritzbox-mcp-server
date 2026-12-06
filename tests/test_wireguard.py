@@ -242,16 +242,38 @@ def test_anlegen_mit_typ_null_erkennt_doppelten_namen():
         wg.create(api, None, "Macbook")
 
 
-def test_zwei_faktor_belegt_wird_sauber_gemeldet(tmp_path):
-    """Am Ist 06.12.2026: PUT generic/rights → HTTP 400 "two-factor authentication busy"."""
-    class Busy(FakeApi):
-        def __call__(self, method, path, body=None):
-            if path == "generic/rights" and method == "PUT" and body.get("twofactor_auth_start"):
-                raise ApiError("two-factor authentication busy", 400, [])
-            return super().__call__(method, path, body)
-    api = Busy([])
+class AutoStart(FakeApi):
+    """FRITZ!OS 8.50 am Ist (06.12.2026): Der mit 3008 abgelehnte POST startet die Bestätigung SELBST
+    (Box blinkt); ein zusätzliches PUT twofactor_auth_start antwortet HTTP 400 "busy".
+    Der Bestätigungs-Status ist in generic/rights dabei NICHT sichtbar (state leer, active 0)."""
+
+    def __init__(self, *a, press_after=None, **kw):
+        super().__init__(*a, need_2fa=True, confirm_after=None, **kw)
+        self.press_after, self.busy_seen = press_after, False
+
+    def __call__(self, method, path, body=None):
+        if path == "generic/rights" and method == "PUT" and body.get("twofactor_auth_start"):
+            self.busy_seen = True
+            raise ApiError("two-factor authentication busy", 400, [])
+        if path == "generic/rights" and method == "GET":
+            self.polls += 1
+            if self.press_after is not None and self.polls > self.press_after:
+                self.confirmed = True
+            return {"twofactor_auth_state": "", "twofactor_auth_active": "0", "twofactor_auth_start_error": "0"}
+        return super().__call__(method, path, body)
+
+
+def test_zwei_faktor_selbst_gestartet_wartet_auf_taste(tmp_path):
+    api = AutoStart([], press_after=5)
     sleep, now = clock()
-    with pytest.raises(wg.TwoFactorError, match="beschäftigt"):
+    out = wg.create(api, tmp_path, "rauchtest", sleep=sleep, now=now)
+    assert api.busy_seen and "angelegt" in out
+    assert [c["name"] for c in wg.connections(api)] == ["rauchtest"]
+
+
+def test_zwei_faktor_selbst_gestartet_ohne_taste_aendert_nichts(tmp_path):
+    api = AutoStart([], press_after=None)
+    sleep, now = clock()
+    with pytest.raises(wg.TwoFactorError, match="Keine Bestätigung"):
         wg.create(api, tmp_path, "rauchtest", sleep=sleep, now=now)
-    assert not any(m == "POST" and pth == "generic/vpn/connection" for m, pth, _ in api.calls[2:])
-    assert api("GET", "generic/vpn")["connection"] == []
+    assert wg.connections(api) == []

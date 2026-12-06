@@ -110,12 +110,14 @@ def with_two_factor(api: Callable, method: str, path: str, body: dict | None = N
     except ApiError as e:
         if TWO_FACTOR_NEEDED not in e.codes:
             raise
+    auto_started = False
     try:
         api("PUT", "generic/rights", {"twofactor_auth_start": "1"})
-    except ApiError as e:
-        # Am Ist 06.12.2026: HTTP 400 "two-factor authentication busy" — eine andere Bestätigung läuft noch.
-        raise TwoFactorError("Die Box ist mit einer anderen Bestätigung beschäftigt (two-factor busy) — "
-                             f"nichts geändert. In 1–2 Minuten erneut. ({e})") from None
+    except ApiError:
+        # FRITZ!OS 8.50 am Ist (06.12.2026): Der abgelehnte Aufruf hat die Bestätigung schon SELBST gestartet
+        # (Box blinkt); ein zweiter Start antwortet HTTP 400 "two-factor authentication busy". Der Status ist
+        # dann in generic/rights nicht sichtbar → warten und die Anfrage danach wiederholen.
+        auto_started = True
     end, seen_pending = now() + wait_s, False
     while now() < end:
         sleep(poll_s)
@@ -125,12 +127,18 @@ def with_two_factor(api: Callable, method: str, path: str, body: dict | None = N
         if r.get("twofactor_auth_state"):
             seen_pending = True
             continue
-        if seen_pending:   # erst gesehen „wartet“, jetzt nicht mehr → bestätigt (oder abgebrochen)
+        if seen_pending or (auto_started and r.get("twofactor_auth_active") == "1"):   # erst gesehen „wartet“, jetzt nicht mehr → bestätigt (oder abgebrochen)
             try:
                 return api(method, path, body)
             except ApiError as e:
                 if TWO_FACTOR_NEEDED in e.codes:
                     raise TwoFactorError("Bestätigung wurde abgebrochen oder nicht angenommen — nichts geändert.") from None
+                raise
+    if auto_started:   # Taste innerhalb der Wartezeit gedrückt? Dann geht die Anfrage jetzt durch.
+        try:
+            return api(method, path, body)
+        except ApiError as e:
+            if TWO_FACTOR_NEEDED not in e.codes:
                 raise
     try:
         api("PUT", "generic/rights", {"twofactor_auth_cancel": "1"})
