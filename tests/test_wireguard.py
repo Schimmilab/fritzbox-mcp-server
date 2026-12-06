@@ -82,7 +82,7 @@ def clock():
 def test_overview_zeigt_nur_wireguard_und_keine_schluessel():
     api = FakeApi([conn("vpnconnection6002", "iPhone", state="ready", remote_ip="46.0.0.1:6000",
                         connected_since="1796493481"),
-                   conn("vpnconnection7", "Altes IPsec", wgtype="0")])
+                   conn("vpnconnection7", "Altes IPsec", wgtype="0", wg_allowed_ips="", wg_endpoint_own="")])
     out = wg.overview(api)
     assert "iPhone — 🟢 verbunden" in out and "von 46.0.0.1:6000" in out
     assert "IPsec" not in out
@@ -219,6 +219,39 @@ def test_redact_schwaerzt_wireguard_schluessel():
 
 def test_sabotage_ohne_filter_wuerde_ipsec_zeigen():
     """Gegenprobe: Der IPsec-Filter muss etwas wegnehmen, sonst prüft der Test nichts."""
-    api = FakeApi([conn("a", "WG"), conn("b", "IPsec", wgtype="0")])
+    api = FakeApi([conn("a", "WG"), conn("b", "IPsec", wgtype="0", wg_allowed_ips="", wg_endpoint_own="")])
     assert len(api("GET", "generic/vpn")["connection"]) == 2
     assert [c["name"] for c in wg.connections(api)] == ["WG"]
+
+
+def test_wireguard_mit_typ_null_wird_gezeigt():
+    """Am Ist 06.12.2026 (FRITZ!OS 8.50): ALLE drei WireGuard-Verbindungen melden wg_connection_type "0".
+    Der alte Filter (Typ != 0) zeigte erst eine, dann keine. Merkmal ist die Tunnel-IP, nicht der Typ."""
+    api = FakeApi([conn("vpnconnection6002", "iPhone", state="ready", wgtype="0"),
+                   conn("vpnconnection6004", "Macbook Air", wgtype="0", wg_allowed_ips="192.168.177.202/32"),
+                   conn("vpnconnection6007", "Macbook", wgtype="0", wg_allowed_ips="192.168.177.203/32"),
+                   conn("vpnconnection7", "Altes IPsec", wgtype="0", wg_allowed_ips="", wg_endpoint_own="")])
+    assert [c["name"] for c in wg.connections(api)] == ["iPhone", "Macbook Air", "Macbook"]
+    assert "WireGuard-Verbindungen (3)" in wg.overview(api)
+
+
+def test_anlegen_mit_typ_null_erkennt_doppelten_namen():
+    """Folge des alten Filters: find_by_name sah bestehende Verbindungen nicht → Doppelanlage möglich."""
+    api = FakeApi([conn("vpnconnection6007", "Macbook", wgtype="0")])
+    with pytest.raises(BoxError, match="schon"):
+        wg.create(api, None, "Macbook")
+
+
+def test_zwei_faktor_belegt_wird_sauber_gemeldet(tmp_path):
+    """Am Ist 06.12.2026: PUT generic/rights → HTTP 400 "two-factor authentication busy"."""
+    class Busy(FakeApi):
+        def __call__(self, method, path, body=None):
+            if path == "generic/rights" and method == "PUT" and body.get("twofactor_auth_start"):
+                raise ApiError("two-factor authentication busy", 400, [])
+            return super().__call__(method, path, body)
+    api = Busy([])
+    sleep, now = clock()
+    with pytest.raises(wg.TwoFactorError, match="beschäftigt"):
+        wg.create(api, tmp_path, "rauchtest", sleep=sleep, now=now)
+    assert not any(m == "POST" and pth == "generic/vpn/connection" for m, pth, _ in api.calls[2:])
+    assert api("GET", "generic/vpn")["connection"] == []

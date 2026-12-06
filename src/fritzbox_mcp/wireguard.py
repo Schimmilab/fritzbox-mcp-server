@@ -48,8 +48,10 @@ class TwoFactorError(BoxError):
 
 
 def is_wireguard(c: dict) -> bool:
-    """IPsec-Einträge stehen in derselben Liste; WireGuard trägt einen wg_connection_type ≠ 0."""
-    return str(c.get("wg_connection_type", "")).strip() not in ("", "0")
+    """IPsec-Einträge stehen in derselben Liste. Merkmal für WireGuard ist die Tunnel-IP (wg_allowed_ips).
+    ⚠️ NICHT wg_connection_type: Am 06.12.2026 (FRITZ!OS 8.50) meldeten alle drei WireGuard-Verbindungen
+    dort "0" — der frühere Filter (Typ ≠ 0) zeigte erst eine, dann gar keine Verbindung."""
+    return bool(str(c.get("wg_allowed_ips", "")).strip())
 
 
 def connections(api: Callable) -> list[dict]:
@@ -108,7 +110,12 @@ def with_two_factor(api: Callable, method: str, path: str, body: dict | None = N
     except ApiError as e:
         if TWO_FACTOR_NEEDED not in e.codes:
             raise
-    api("PUT", "generic/rights", {"twofactor_auth_start": "1"})
+    try:
+        api("PUT", "generic/rights", {"twofactor_auth_start": "1"})
+    except ApiError as e:
+        # Am Ist 06.12.2026: HTTP 400 "two-factor authentication busy" — eine andere Bestätigung läuft noch.
+        raise TwoFactorError("Die Box ist mit einer anderen Bestätigung beschäftigt (two-factor busy) — "
+                             f"nichts geändert. In 1–2 Minuten erneut. ({e})") from None
     end, seen_pending = now() + wait_s, False
     while now() < end:
         sleep(poll_s)
